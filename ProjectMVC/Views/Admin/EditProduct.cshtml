@@ -1,0 +1,134 @@
+@model ProjectMVC.Models.ProductCreateViewModel
+
+@{
+    ViewData["Title"] = "Edit Product";
+    var categories = ViewBag.Categories as List<ProjectMVC.Models.CategoryViewModel> ?? new();
+    var productId = ViewBag.ProductId;
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-lg-8">
+        <a asp-action="Products" class="btn btn-sm btn-light border mb-3"><i class="bi bi-chevron-left"></i> Back to Inventory</a>
+
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            <div class="card-body">
+                <h3 class="fw-bold text-dark mb-4"><i class="bi bi-pencil me-1 text-primary"></i>Edit Product #@productId</h3>
+
+                <form asp-action="EditProduct" asp-route-id="@productId" method="post" enctype="multipart/form-data">
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="All" class="alert alert-danger border-0 p-3 mb-3" style="border-radius: 10px;"></div>
+                    }
+
+                    <div class="row g-3">
+                        <div class="col-md-8">
+                            <label asp-for="Name" class="form-label fw-bold text-muted small">Product Name</label>
+                            <input asp-for="Name" class="form-control" style="border-radius: 10px;" required />
+                            <span asp-validation-for="Name" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="CategoryId" class="form-label fw-bold text-muted small">Category</label>
+                            <select asp-for="CategoryId" class="form-select" style="border-radius: 10px;" required>
+                                <option value="">-- Select Category --</option>
+                                @foreach (var cat in categories)
+                                {
+                                    <option value="@cat.CategoryId">@cat.Name</option>
+                                }
+                            </select>
+                            <span asp-validation-for="CategoryId" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Brand" class="form-label fw-bold text-muted small">Brand / Manufacturer</label>
+                            <input asp-for="Brand" class="form-control" style="border-radius: 10px;" />
+                            <span asp-validation-for="Brand" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="form-label fw-bold text-muted small">Upload Product Image (Local File)</label>
+                            <input type="file" name="ImageFile" id="imageFileInput" class="form-control" accept="image/*" style="border-radius: 10px;" onchange="previewSelectedImage(this)" />
+                            <div class="form-text small text-muted">Upload an image file from your computer (overrides URL if provided)</div>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="ImageUrl" class="form-label fw-bold text-muted small">Or Enter Image URL</label>
+                            <input asp-for="ImageUrl" id="imageUrlInput" class="form-control" style="border-radius: 10px;" placeholder="https://images.unsplash.com/..." oninput="previewUrlImage(this.value)" />
+                            <span asp-validation-for="ImageUrl" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12" id="imagePreviewContainer" style="@(string.IsNullOrEmpty(Model?.ImageUrl) ? "display:none;" : "")">
+                            <label class="form-label fw-bold text-muted small d-block">Current / Selected Image Preview</label>
+                            <div class="p-2 border rounded d-inline-block bg-light">
+                                <img id="productImagePreview" src="@Model?.ImageUrl" alt="Preview" style="max-height: 140px; max-width: 220px; object-fit: contain; border-radius: 8px;" />
+                            </div>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="Price" class="form-label fw-bold text-muted small">Original Price (INR)</label>
+                            <input asp-for="Price" type="number" step="0.01" class="form-control" style="border-radius: 10px;" required />
+                            <span asp-validation-for="Price" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="DiscountPrice" class="form-label fw-bold text-muted small">Sale Price (Optional)</label>
+                            <input asp-for="DiscountPrice" type="number" step="0.01" class="form-control" style="border-radius: 10px;" />
+                            <span asp-validation-for="DiscountPrice" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label asp-for="Stock" class="form-label fw-bold text-muted small">Available Stock</label>
+                            <input asp-for="Stock" type="number" class="form-control" style="border-radius: 10px;" required />
+                            <span asp-validation-for="Stock" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <label asp-for="Description" class="form-label fw-bold text-muted small">HTML/Text Description</label>
+                            <textarea asp-for="Description" class="form-control" rows="5" style="border-radius: 10px;"></textarea>
+                            <span asp-validation-for="Description" class="text-danger small"></span>
+                        </div>
+
+                        <div class="col-12 mt-4">
+                            <div class="form-check form-switch">
+                                <input asp-for="IsActive" class="form-check-input" type="checkbox" role="switch" style="width: 40px; height: 20px;" />
+                                <label asp-for="IsActive" class="form-check-label ms-2 fw-semibold text-muted">Show this product on frontend store catalog</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="d-grid mt-4">
+                        <button type="submit" class="btn btn-custom-primary btn-lg py-2.5">Update Product Listing</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function previewSelectedImage(input) {
+            const previewContainer = document.getElementById('imagePreviewContainer');
+            const previewImg = document.getElementById('productImagePreview');
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    previewImg.src = e.target.result;
+                    previewContainer.style.display = 'block';
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        function previewUrlImage(url) {
+            const previewContainer = document.getElementById('imagePreviewContainer');
+            const previewImg = document.getElementById('productImagePreview');
+            const fileInput = document.getElementById('imageFileInput');
+            if (fileInput && fileInput.files && fileInput.files.length > 0) return;
+            if (url && url.trim().length > 0) {
+                previewImg.src = url.trim();
+                previewContainer.style.display = 'block';
+            }
+        }
+    </script>
+}

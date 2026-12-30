@@ -1,0 +1,90 @@
+@model ProjectMVC.Models.LoginViewModel
+
+@{
+    ViewData["Title"] = "Login";
+}
+
+<div class="row justify-content-center py-5">
+    <div class="col-md-5">
+        <div class="card border-0 shadow-lg p-4" style="border-radius: 20px; background: white;">
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <i class="bi bi-person-lock fs-1 text-primary"></i>
+                    <h2 class="fw-bold mt-2 text-dark">Welcome Back</h2>
+                    <p class="text-muted">Sign in to your ShopSphere customer or partner account</p>
+                </div>
+
+                @if (TempData["ErrorMessage"] != null)
+                {
+                    <div class="alert alert-danger border-0 p-3 mb-3" style="border-radius: 10px; font-size: 0.9rem;">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+                    </div>
+                }
+
+                @if (TempData["SuccessMessage"] != null)
+                {
+                    <div class="alert alert-success border-0 p-3 mb-3" style="border-radius: 10px; font-size: 0.9rem;">
+                        <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+                    </div>
+                }
+
+
+
+                <form asp-action="Login" asp-route-returnUrl="@ViewBag.ReturnUrl" method="post">
+                    @Html.AntiForgeryToken()
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="All" class="alert alert-danger border-0 p-3 mb-3" style="border-radius: 10px; font-size: 0.9rem;"></div>
+                    }
+
+                    <div class="form-floating mb-3">
+                        <input asp-for="Email" class="form-control" placeholder="name@example.com" style="border-radius: 10px;" required />
+                        <label asp-for="Email">Email Address</label>
+                    </div>
+
+                    <div class="form-floating mb-3 position-relative">
+                        <input asp-for="Password" type="password" id="passwordInput" class="form-control pe-5" placeholder="Password" style="border-radius: 10px;" required />
+                        <label asp-for="Password">Password</label>
+                        <button class="btn position-absolute end-0 top-50 translate-middle-y border-0 me-2 text-muted" type="button" id="togglePassword" style="z-index: 5; background: none;">
+                            <i class="bi bi-eye" id="passwordIcon" style="font-size: 1.2rem;"></i>
+                        </button>
+                    </div>
+
+                    <div class="d-flex justify-content-end mb-3">
+                        <a asp-action="ForgotPassword" class="text-primary small text-decoration-none fw-semibold">
+                            Forgot Password?
+                        </a>
+                    </div>
+
+                    <div class="d-grid mb-3">
+                        <button type="submit" class="btn btn-primary py-2.5 btn-lg shadow-sm" style="border-radius: 10px;">Sign In</button>
+                    </div>
+                </form>
+
+                <div class="text-center mt-4">
+                    <p class="mb-0 text-muted">Don't have an account?</p>
+                    <a asp-action="Register" class="text-primary fw-bold text-decoration-none">Create an Account</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.getElementById('togglePassword')?.addEventListener('click', function () {
+            const passwordInput = document.getElementById('passwordInput');
+            const passwordIcon = document.getElementById('passwordIcon');
+            if (passwordInput.type === 'password') {
+                passwordInput.type = 'text';
+                passwordIcon.classList.remove('bi-eye');
+                passwordIcon.classList.add('bi-eye-slash');
+            } else {
+                passwordInput.type = 'password';
+                passwordIcon.classList.remove('bi-eye-slash');
+                passwordIcon.classList.add('bi-eye');
+            }
+        });
+    </script>
+}

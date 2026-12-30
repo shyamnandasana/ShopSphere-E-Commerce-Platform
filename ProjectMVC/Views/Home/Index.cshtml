@@ -1,0 +1,1243 @@
+@model ProjectMVC.Models.ProductListWithPagingViewModel
+@inject Microsoft.AspNetCore.Http.IHttpContextAccessor HttpContextAccessor
+
+@{
+    ViewData["Title"] = "ShopSphere Store";
+    var categories = ViewBag.Categories as List<ProjectMVC.Models.CategoryViewModel> ?? new();
+    var currentCategory = ViewBag.CurrentCategory as int?;
+    var searchTerm = ViewBag.SearchTerm as string;
+    var isDefaultHome = ViewBag.IsDefaultHome as bool? ?? false;
+    var categoryProducts = ViewBag.CategoryProducts as Dictionary<int, List<ProjectMVC.Models.ProductViewModel>> ?? new();
+
+    var userFullName = HttpContextAccessor.HttpContext?.Session.GetString("UserFullName");
+    var isLoggedIn = !string.IsNullOrEmpty(HttpContextAccessor.HttpContext?.Session.GetString("JWToken"));
+    var cartItemCount = ViewBag.CartItemCount as int? ?? 0;
+    var wishlistCount = ViewBag.WishlistCount as int? ?? 0;
+    var lastOrder = ViewBag.LastOrder as ProjectMVC.Models.OrderViewModel;
+
+    // Dynamically calculate brands and price ranges for listing filters
+    var distinctBrands = Model.Products != null
+        ? Model.Products.Select(p => p.Brand).Where(b => !string.IsNullOrEmpty(b)).OfType<string>().Distinct().OrderBy(b => b).ToList()
+        : new List<string>();
+
+    var prices = Model.Products != null && Model.Products.Count > 0
+        ? Model.Products.Select(p => (double)(p.DiscountPrice ?? p.Price)).ToList()
+        : new List<double>();
+    
+    var minPrice = prices.Count > 0 ? (int)Math.Floor(prices.Min()) : 0;
+    var maxPrice = prices.Count > 0 ? (int)Math.Ceiling(prices.Max()) : 50000;
+    if (minPrice == maxPrice) {
+        minPrice = 0;
+    }
+}
+
+<style>
+    /* Category Filter Capsules */
+    .categories-filter-wrapper {
+        background-color: #ffffff;
+        border-radius: var(--border-radius);
+        box-shadow: var(--box-shadow);
+        padding: 16px 24px;
+        margin-bottom: 24px;
+        border: 1px solid #f1f5f9;
+    }
+
+    .category-scroll-pills {
+        display: flex;
+        gap: 10px;
+        overflow-x: auto;
+        padding-bottom: 4px;
+        scrollbar-width: thin;
+    }
+
+    .category-pill-item {
+        background-color: #f1f5f9;
+        color: #475569;
+        font-weight: 500;
+        font-size: 14px;
+        padding: 8px 18px;
+        border-radius: 50px;
+        text-decoration: none;
+        white-space: nowrap;
+        transition: var(--transition);
+        border: 1px solid transparent;
+    }
+
+    .category-pill-item:hover {
+        background-color: #e2e8f0;
+        color: var(--primary-dark);
+    }
+
+    .category-pill-item.active {
+        background-color: var(--primary);
+        color: #ffffff;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+    }
+
+    /* Personalized Welcome & Quick Action Section */
+    .dashboard-hero-section {
+        background: linear-gradient(135deg, rgba(99, 102, 241, 0.06) 0%, rgba(244, 63, 94, 0.03) 50%, rgba(255, 255, 255, 0.9) 100%);
+        border: 1px solid rgba(99, 102, 241, 0.15);
+        border-radius: var(--border-radius);
+        padding: 24px 28px;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 20px rgba(99, 102, 241, 0.04);
+        position: relative;
+        overflow: hidden;
+    }
+
+    .dashboard-hero-section::after {
+        content: '';
+        position: absolute;
+        width: 300px;
+        height: 300px;
+        background: radial-gradient(circle, rgba(99, 102, 241, 0.08) 0%, rgba(255, 255, 255, 0) 70%);
+        top: -100px;
+        right: -80px;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+
+    .welcome-title-wrap {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 18px;
+    }
+
+    .welcome-greeting {
+        font-size: 22px;
+        font-weight: 700;
+        color: var(--dark);
+        margin: 0;
+        letter-spacing: -0.5px;
+    }
+
+    .welcome-subtext {
+        color: #64748b;
+        font-size: 13.5px;
+        margin: 2px 0 0 0;
+    }
+
+    .quick-action-card {
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 16px 18px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        text-decoration: none;
+        color: inherit;
+        transition: var(--transition);
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+        height: 100%;
+    }
+
+    .quick-action-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 10px 22px rgba(99, 102, 241, 0.1);
+        border-color: rgba(99, 102, 241, 0.35);
+        color: inherit;
+    }
+
+    .action-icon-box {
+        width: 46px;
+        height: 46px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+        transition: var(--transition);
+    }
+
+    .quick-action-card:hover .action-icon-box {
+        transform: scale(1.08);
+    }
+
+    .action-icon-primary { background-color: rgba(99, 102, 241, 0.12); color: #4f46e5; }
+    .action-icon-success { background-color: rgba(16, 185, 129, 0.12); color: #059669; }
+    .action-icon-rose    { background-color: rgba(244, 63, 94, 0.12); color: #e11d48; }
+    .action-icon-purple  { background-color: rgba(168, 85, 247, 0.12); color: #9333ea; }
+
+    .action-info-box {
+        overflow: hidden;
+        flex-grow: 1;
+    }
+
+    .action-card-label {
+        font-size: 11.5px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        color: #64748b;
+        margin-bottom: 2px;
+    }
+
+    .action-card-value {
+        font-size: 15px;
+        font-weight: 700;
+        color: var(--dark);
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .action-card-sub {
+        font-size: 12px;
+        color: #94a3b8;
+        margin: 0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    /* Slim Promo Strip */
+    .slim-promo-strip {
+        background: #ffffff;
+        border: 1.5px dashed rgba(99, 102, 241, 0.35);
+        border-radius: var(--border-radius);
+        padding: 12px 22px;
+        margin-bottom: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.02);
+        transition: var(--transition);
+        max-height: 140px;
+    }
+
+    .slim-promo-strip:hover {
+        border-color: var(--primary);
+        box-shadow: 0 6px 18px rgba(99, 102, 241, 0.08);
+    }
+
+    .coupon-code-pill {
+        background: rgba(99, 102, 241, 0.1);
+        color: #4f46e5;
+        font-family: monospace;
+        font-size: 14px;
+        font-weight: 700;
+        padding: 4px 10px;
+        border-radius: 6px;
+        letter-spacing: 1px;
+        border: 1px solid rgba(99, 102, 241, 0.2);
+    }
+
+    /* Category Cards Grid */
+    .section-title {
+        font-weight: 700;
+        color: var(--dark);
+        font-size: 22px;
+        letter-spacing: -0.5px;
+        margin-bottom: 20px;
+    }
+
+    .category-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+        gap: 20px;
+        margin-bottom: 45px;
+    }
+
+    .category-card {
+        background-color: #ffffff;
+        border-radius: var(--border-radius);
+        border: 1px solid #f1f5f9;
+        padding: 24px 16px;
+        text-align: center;
+        box-shadow: var(--box-shadow);
+        transition: var(--transition);
+        display: block;
+        text-decoration: none;
+        color: inherit;
+    }
+
+    .category-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 15px 35px rgba(0, 0, 0, 0.05);
+        border-color: #cbd5e1;
+    }
+
+    .category-card img {
+        width: 75px;
+        height: 75px;
+        border-radius: 50%;
+        object-fit: cover;
+        margin-bottom: 12px;
+        border: 2px solid #f1f5f9;
+    }
+
+    .category-card-name {
+        font-weight: 600;
+        color: var(--dark);
+        font-size: 15px;
+        margin-bottom: 4px;
+    }
+
+    .category-card-count {
+        color: #64748b;
+        font-size: 13px;
+    }
+
+    /* Horizontal Product Shelf */
+    .category-shelf-section {
+        margin-bottom: 45px;
+    }
+
+    .shelf-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+
+    .shelf-header h5 {
+        font-weight: 700;
+        color: var(--dark);
+        font-size: 18px;
+        margin: 0;
+    }
+
+    .shelf-header .view-all-link {
+        color: var(--primary);
+        font-weight: 600;
+        text-decoration: none;
+        font-size: 14px;
+        transition: var(--transition);
+    }
+
+    .shelf-header .view-all-link:hover {
+        color: var(--primary-dark);
+    }
+
+    .scrollable-shelf-row {
+        display: flex;
+        gap: 20px;
+        overflow-x: auto;
+        padding: 5px 4px 15px;
+        scrollbar-width: thin;
+        scroll-snap-type: x mandatory;
+    }
+
+    .scrollable-shelf-row::-webkit-scrollbar {
+        height: 6px;
+    }
+
+    .scrollable-shelf-row::-webkit-scrollbar-thumb {
+        background-color: #e2e8f0;
+        border-radius: 4px;
+    }
+
+    .shelf-card-wrapper {
+        flex: 0 0 260px;
+        scroll-snap-align: start;
+    }
+
+    /* Product Cards */
+    .product-box {
+        background: #ffffff;
+        border-radius: var(--border-radius);
+        box-shadow: var(--box-shadow);
+        border: 1px solid #f1f5f9;
+        padding: 20px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        position: relative;
+        text-decoration: none;
+        color: inherit;
+        transition: var(--transition);
+    }
+
+    .product-box:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.06);
+        border-color: #cbd5e1;
+    }
+
+    .product-box:hover .product-title-text {
+        color: var(--primary-dark);
+    }
+
+    /* Wishlist Icon on Hover */
+    .wishlist-heart-btn {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        background: #ffffff;
+        border: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: #cbd5e1;
+        font-size: 16px;
+        z-index: 10;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.03);
+        opacity: 0;
+        transition: var(--transition);
+    }
+
+    .product-box:hover .wishlist-heart-btn {
+        opacity: 1;
+    }
+
+    .wishlist-heart-btn:hover {
+        color: var(--accent);
+        background-color: #fff1f2;
+        transform: scale(1.1);
+    }
+
+    /* Secondary Image Swap & Hover Zoom */
+    .prod-img-container {
+        height: 170px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+        background: #ffffff;
+        overflow: hidden;
+        position: relative;
+    }
+
+    .prod-img-container img {
+        max-height: 100%;
+        max-width: 100%;
+        object-fit: contain;
+        transition: var(--transition);
+    }
+
+    .prod-img-container .hover-img {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%) scale(0.95);
+        opacity: 0;
+        pointer-events: none;
+        transition: var(--transition);
+    }
+
+    .product-box:hover .prod-img-container.has-secondary .main-img {
+        opacity: 0;
+        transform: scale(0.95);
+    }
+
+    .product-box:hover .prod-img-container.has-secondary .hover-img {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(1.05);
+    }
+
+    .product-box:hover .prod-img-container:not(.has-secondary) .main-img,
+    .product-box:hover .prod-img-container img:only-child {
+        transform: scale(1.06);
+        opacity: 1;
+    }
+
+    .product-box-body {
+        display: flex;
+        flex-direction: column;
+        flex-grow: 1;
+    }
+
+    .product-brand-text {
+        font-size: 11px;
+        color: #64748b;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        margin-bottom: 6px;
+    }
+
+    .product-title-text {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--dark);
+        margin-bottom: 8px;
+        line-height: 1.4;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        height: 38px;
+        transition: var(--transition);
+    }
+
+    /* Rating stars details */
+    .rating-wrap {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 12px;
+        font-size: 13px;
+        color: #64748b;
+    }
+
+    .rating-stars {
+        color: #fbbf24;
+        display: flex;
+        gap: 1px;
+    }
+
+    .price-layout-wrap {
+        margin-top: auto;
+        display: flex;
+        align-items: baseline;
+        gap: 6px;
+    }
+
+    .price-final-bold {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--dark);
+    }
+
+    .price-strike-grey {
+        font-size: 12px;
+        text-decoration: line-through;
+        color: #94a3b8;
+    }
+
+    /* Discount Badge */
+    .discount-badge-absolute {
+        position: absolute;
+        top: 15px;
+        left: 15px;
+        background-color: var(--accent);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        padding: 4px 8px;
+        border-radius: 8px;
+        z-index: 5;
+    }
+
+    /* Action Buttons */
+    .btn-action-add {
+        font-size: 12px;
+        border-radius: 30px;
+        padding: 7px 14px;
+        font-weight: 600;
+        transition: var(--transition);
+    }
+
+    .btn-action-details {
+        font-size: 12px;
+        border-radius: 30px;
+        padding: 7px 14px;
+        font-weight: 600;
+        border: 1px solid #e2e8f0;
+        color: #475569;
+        transition: var(--transition);
+    }
+
+    .btn-action-details:hover {
+        background-color: #f1f5f9;
+        color: var(--dark);
+    }
+
+    .btn-primary-custom {
+        background-color: var(--primary);
+        color: #ffffff;
+        border: none;
+        box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
+    }
+
+    .btn-primary-custom:hover {
+        background-color: var(--primary-dark);
+        box-shadow: 0 6px 16px rgba(99, 102, 241, 0.25);
+    }
+
+    .btn-action-buy-now {
+        font-size: 12px;
+        border-radius: 30px;
+        padding: 7px 10px;
+        font-weight: 600;
+        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        color: #ffffff;
+        border: none;
+        box-shadow: 0 4px 12px rgba(245, 158, 11, 0.25);
+        transition: var(--transition);
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .btn-action-buy-now:hover {
+        background: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+        color: #ffffff;
+        box-shadow: 0 6px 16px rgba(245, 158, 11, 0.35);
+        transform: translateY(-1px);
+    }
+
+    .btn-outline-custom {
+        background-color: transparent;
+        color: var(--primary);
+        border: 1.5px solid var(--primary);
+        white-space: nowrap;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .btn-outline-custom:hover {
+        background-color: var(--primary);
+        color: #ffffff;
+    }
+
+    /* Filter Sidebar Styling */
+    .filter-sidebar-card {
+        background-color: #ffffff;
+        border-radius: var(--border-radius);
+        box-shadow: var(--box-shadow);
+        border: 1px solid #f1f5f9;
+        padding: 24px;
+    }
+
+    .filter-section-title {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--dark);
+        margin-bottom: 15px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #f1f5f9;
+    }
+
+    .filter-item-checkbox {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-bottom: 10px;
+        font-size: 14px;
+        color: #475569;
+        cursor: pointer;
+    }
+
+    .filter-item-checkbox input {
+        width: 16px;
+        height: 16px;
+        border-radius: 4px;
+        border: 1px solid #cbd5e1;
+        cursor: pointer;
+    }
+</style>
+
+<!-- Horizontal category navigation bar below the header -->
+<div class="categories-filter-wrapper">
+    <div class="category-scroll-pills">
+        <a asp-action="Index" asp-route-search="@searchTerm" class="category-pill-item @(currentCategory == null ? "active" : "")">All Products</a>
+        @foreach (var cat in categories)
+        {
+            <a asp-action="Index" asp-route-category="@cat.CategoryId" asp-route-search="@searchTerm" class="category-pill-item @(currentCategory == cat.CategoryId ? "active" : "")">@cat.Name</a>
+        }
+    </div>
+</div>
+
+@if (isDefaultHome)
+{
+    <!-- Personalized Welcome & Quick Actions Hero Section -->
+    <div class="dashboard-hero-section">
+        <div class="welcome-title-wrap">
+            <div>
+                <div class="d-flex align-items-center gap-2">
+                    <h2 class="welcome-greeting">
+                        @(isLoggedIn && !string.IsNullOrWhiteSpace(userFullName) ? $"Welcome back, {userFullName} 👋" : "Welcome to ShopSphere 👋")
+                    </h2>
+                    @if (isLoggedIn)
+                    {
+                        <span class="badge rounded-pill" style="background-color: rgba(99, 102, 241, 0.12); color: var(--primary-dark); font-size: 11px; font-weight: 600; padding: 5px 10px;">
+                            <i class="bi bi-patch-check-fill me-1"></i>Member
+                        </span>
+                    }
+                </div>
+                <p class="welcome-subtext">
+                    @(isLoggedIn ? "Here is your shopping summary and quick-access dashboard." : "Discover top brands, fresh seasonal arrivals, and exclusive promotional discounts.")
+                </p>
+            </div>
+            <div>
+                <a href="#categories-section" class="btn btn-sm btn-outline-secondary rounded-pill px-3 py-1.5" style="font-size: 13px; font-weight: 600;">
+                    <i class="bi bi-grid me-1"></i>All Categories
+                </a>
+            </div>
+        </div>
+
+        <!-- 4 Quick-Action Cards Grid -->
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
+            <!-- 1. Continue Shopping -->
+            <div class="col">
+                <a href="#categories-section" class="quick-action-card">
+                    <div class="action-icon-box action-icon-primary">
+                        <i class="bi bi-bag-heart-fill"></i>
+                    </div>
+                    <div class="action-info-box">
+                        <div class="action-card-label">Explore</div>
+                        <h6 class="action-card-value">Continue Shopping</h6>
+                        <p class="action-card-sub">@(categories.Count) Categories live</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- 2. My Cart -->
+            <div class="col">
+                <a asp-controller="Cart" asp-action="Index" class="quick-action-card">
+                    <div class="action-icon-box action-icon-success">
+                        <i class="bi bi-cart3"></i>
+                    </div>
+                    <div class="action-info-box">
+                        <div class="action-card-label">Shopping Cart</div>
+                        <h6 class="action-card-value">@(cartItemCount > 0 ? $"{cartItemCount} {(cartItemCount == 1 ? "Item" : "Items")}" : "Cart is Empty")</h6>
+                        <p class="action-card-sub">@(cartItemCount > 0 ? "Ready for checkout" : "Add items to cart")</p>
+                    </div>
+                </a>
+            </div>
+
+            <!-- 3. Track Last Order -->
+            <div class="col">
+                @if (lastOrder != null)
+                {
+                    <a asp-controller="Order" asp-action="Details" asp-route-id="@lastOrder.OrderId" class="quick-action-card">
+                        <div class="action-icon-box action-icon-rose">
+                            <i class="bi bi-box-seam-fill"></i>
+                        </div>
+                        <div class="action-info-box">
+                            <div class="action-card-label">Last Order</div>
+                            <h6 class="action-card-value">#@lastOrder.OrderId · @lastOrder.Status</h6>
+                            <p class="action-card-sub">₹@lastOrder.TotalAmount.ToString("N0") · Track status</p>
+                        </div>
+                    </a>
+                }
+                else
+                {
+                    <a asp-controller="Order" asp-action="MyOrders" class="quick-action-card">
+                        <div class="action-icon-box action-icon-rose">
+                            <i class="bi bi-box-seam-fill"></i>
+                        </div>
+                        <div class="action-info-box">
+                            <div class="action-card-label">Orders</div>
+                            <h6 class="action-card-value">Track Orders</h6>
+                            <p class="action-card-sub">View order history</p>
+                        </div>
+                    </a>
+                }
+            </div>
+
+            <!-- 4. Wishlist -->
+            <div class="col">
+                <a asp-controller="Wishlist" asp-action="Index" class="quick-action-card">
+                    <div class="action-icon-box action-icon-purple">
+                        <i class="bi bi-heart-fill"></i>
+                    </div>
+                    <div class="action-info-box">
+                        <div class="action-card-label">Wishlist</div>
+                        <h6 class="action-card-value">@(wishlistCount > 0 ? $"{wishlistCount} Saved" : "0 Saved")</h6>
+                        <p class="action-card-sub">@(wishlistCount > 0 ? "View favorite picks" : "Save items for later")</p>
+                    </div>
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- "Shop by Category" Card Grid -->
+    <div id="categories-section" class="mb-5">
+        <h4 class="section-title">Shop by Category</h4>
+        <div class="category-grid">
+            @foreach (var cat in categories)
+            {
+                <a asp-action="Index" asp-route-category="@cat.CategoryId" class="category-card">
+                    <img src="@(string.IsNullOrEmpty(cat.ImageUrl) ? "https://placehold.co/120x120?text=" + cat.Name : cat.ImageUrl)" alt="@cat.Name">
+                    <div class="category-card-name">@cat.Name</div>
+                    <div class="category-card-count">@cat.ProductCount items</div>
+                </a>
+            }
+        </div>
+    </div>
+
+    <!-- Separate Horizontal Scrollable Sections for each Category -->
+    @foreach (var cat in categories.Take(5))
+    {
+        var prodList = categoryProducts.ContainsKey(cat.CategoryId) ? categoryProducts[cat.CategoryId] : new List<ProjectMVC.Models.ProductViewModel>();
+        @if (prodList.Count > 0)
+        {
+            <div class="category-shelf-section">
+                <div class="shelf-header">
+                    <h5>Trending in @cat.Name</h5>
+                    <a asp-action="Index" asp-route-category="@cat.CategoryId" class="view-all-link">View All <i class="bi bi-chevron-right"></i></a>
+                </div>
+
+                <div class="scrollable-shelf-row">
+                    @foreach (var prod in prodList)
+                    {
+                        <div class="shelf-card-wrapper">
+                            <div class="product-box">
+                                @if (prod.DiscountPrice.HasValue)
+                                {
+                                    var pct = (int)Math.Round((1 - (prod.DiscountPrice.Value / prod.Price)) * 100);
+                                    <div class="discount-badge-absolute">@pct% OFF</div>
+                                }
+                                <!-- Wishlist Heart Icon -->
+                                <form asp-controller="Wishlist" asp-action="Add" asp-route-productId="@prod.ProductId" method="post">
+                                    <button type="submit" class="wishlist-heart-btn" title="Add to Wishlist">
+                                        <i class="bi bi-heart-fill"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Product Image Container -->
+                                @{
+                                    var shelfSecondaryImg = prod.ProductImages?.FirstOrDefault(pi => !string.IsNullOrEmpty(pi.ImageUrl) && pi.ImageUrl != prod.ImageUrl);
+                                }
+                                <a asp-controller="Product" asp-action="Details" asp-route-id="@prod.ProductId" class="prod-img-container @(shelfSecondaryImg != null ? "has-secondary" : "")">
+                                    <img src="@(string.IsNullOrEmpty(prod.ImageUrl) ? "https://placehold.co/400x400?text=No+Image" : prod.ImageUrl)" class="main-img" alt="@prod.Name" />
+                                    @if (shelfSecondaryImg != null)
+                                    {
+                                        <img src="@shelfSecondaryImg.ImageUrl" class="hover-img" alt="@prod.Name" />
+                                    }
+                                </a>
+
+                                <!-- Product Details -->
+                                <div class="product-box-body">
+                                    <span class="product-brand-text">@prod.Brand</span>
+                                    <a asp-controller="Product" asp-action="Details" asp-route-id="@prod.ProductId" class="product-title-text text-decoration-none">
+                                        @prod.Name
+                                    </a>
+                                    
+                                    <!-- Ratings -->
+                                    <div class="rating-wrap">
+                                        <div class="rating-stars">
+                                            @for (int i = 1; i <= 5; i++)
+                                            {
+                                                if (i <= Math.Round(prod.Rating))
+                                                {
+                                                    <i class="bi bi-star-fill"></i>
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-star"></i>
+                                                }
+                                            }
+                                        </div>
+                                        <span>(@prod.Rating.ToString("F1"))</span>
+                                    </div>
+
+                                    <!-- Price -->
+                                    <div class="price-layout-wrap mb-3">
+                                        @if (prod.DiscountPrice.HasValue)
+                                        {
+                                            <span class="price-final-bold">₹@prod.DiscountPrice.Value.ToString("N0")</span>
+                                            <span class="price-strike-grey">₹@prod.Price.ToString("N0")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="price-final-bold">₹@prod.Price.ToString("N0")</span>
+                                        }
+                                    </div>
+
+                                    <!-- Action Buttons -->
+                                    <div class="d-flex gap-2 mt-auto">
+                                        @if (prod.Stock > 0)
+                                        {
+                                            <form asp-controller="Cart" asp-action="Add" method="post" class="w-50 form-ajax-add-to-cart">
+                                                <input type="hidden" name="productId" value="@prod.ProductId" />
+                                                <input type="hidden" name="quantity" value="1" />
+                                                <button type="submit" class="btn btn-sm btn-outline-custom btn-action-add w-100" title="Add to Shopping Cart">
+                                                    <i class="bi bi-cart-plus me-1"></i>Add
+                                                </button>
+                                            </form>
+
+                                            <form asp-controller="Cart" asp-action="BuyNow" method="post" class="w-50">
+                                                <input type="hidden" name="productId" value="@prod.ProductId" />
+                                                <input type="hidden" name="quantity" value="1" />
+                                                <button type="submit" class="btn btn-sm btn-action-buy-now w-100" title="Buy Now and proceed to checkout">
+                                                    <i class="bi bi-lightning-charge-fill me-1"></i>Buy Now
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-sm btn-secondary btn-action-add w-100 disabled">Sold Out</button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    }
+}
+else
+{
+    <!-- Breadcrumb navigation showing category path -->
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb bg-transparent p-0 m-0">
+            <li class="breadcrumb-item"><a asp-action="Index" class="text-decoration-none" style="color: var(--primary);">Home</a></li>
+            @if (currentCategory.HasValue)
+            {
+                var catName = categories.FirstOrDefault(c => c.CategoryId == currentCategory.Value)?.Name ?? "Category";
+                <li class="breadcrumb-item active" aria-current="page">@catName</li>
+            }
+            else if (!string.IsNullOrEmpty(searchTerm))
+            {
+                <li class="breadcrumb-item active" aria-current="page">Search: @searchTerm</li>
+            }
+        </ol>
+    </nav>
+
+    <!-- 2-Column Listing Layout -->
+    <div class="row g-4">
+        <!-- Left Sidebar Filter (d-none d-lg-block) -->
+        <div class="col-lg-3 d-none d-lg-block">
+            <div class="filter-sidebar-card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h5 class="fw-bold m-0" style="font-size: 16px; color: var(--dark);">Filters</h5>
+                    <a asp-action="Index" class="text-decoration-none text-muted" style="font-size: 13px;">Clear All</a>
+                </div>
+
+                <!-- Price Filter -->
+                <div class="mb-4">
+                    <div class="filter-section-title">Price Range</div>
+                    <input type="range" class="form-range" min="@minPrice" max="@maxPrice" step="1" id="priceRange" value="@maxPrice">
+                    <div class="d-flex justify-content-between text-muted" style="font-size: 12px;">
+                        <span>₹@minPrice.ToString("N0")</span>
+                        <span id="priceVal">₹@maxPrice.ToString("N0")</span>
+                        <span>₹@maxPrice.ToString("N0")</span>
+                    </div>
+                </div>
+
+                <!-- Dynamically populated Brands Filter based on current Category/Products -->
+                @if (distinctBrands.Count > 0)
+                {
+                    <div class="mb-4">
+                        <div class="filter-section-title">Brand</div>
+                        @foreach (var brand in distinctBrands)
+                        {
+                            <label class="filter-item-checkbox">
+                                <input type="checkbox" checked class="brand-filter-check" data-brand="@brand">
+                                <span>@brand</span>
+                            </label>
+                        }
+                    </div>
+                }
+
+                <!-- Ratings Filter -->
+                <div>
+                    <div class="filter-section-title">Customer Ratings</div>
+                    <label class="filter-item-checkbox">
+                        <input type="radio" name="ratingFilter" value="4">
+                        <span>4★ & above</span>
+                    </label>
+                    <label class="filter-item-checkbox">
+                        <input type="radio" name="ratingFilter" value="3">
+                        <span>3★ & above</span>
+                    </label>
+                    <label class="filter-item-checkbox">
+                        <input type="radio" name="ratingFilter" value="2">
+                        <span>2★ & above</span>
+                    </label>
+                    <label class="filter-item-checkbox">
+                        <input type="radio" name="ratingFilter" value="0" checked>
+                        <span>All Ratings</span>
+                    </label>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Product Grid Column -->
+        <div class="col-lg-9 col-12">
+            <div class="catalog-section-header d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <div>
+                    <h4 class="m-0" style="font-size: 18px; font-weight: 700;">
+                        @if (currentCategory.HasValue)
+                        {
+                            var catName = categories.FirstOrDefault(c => c.CategoryId == currentCategory.Value)?.Name ?? "Category";
+                            <span>Products in @catName</span>
+                        }
+                        else if (!string.IsNullOrEmpty(searchTerm))
+                        {
+                            <span>Search results for "@searchTerm"</span>
+                        }
+                        else
+                        {
+                            <span>All Products</span>
+                        }
+                    </h4>
+                    <span class="text-muted" style="font-size: 13px;">Showing <span id="visibleCount">@(Model.Products?.Count ?? 0)</span> of @Model.TotalCount items</span>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <label class="small text-muted fw-semibold mb-0 d-none d-sm-block">Sort by:</label>
+                    <select class="form-select form-select-sm" style="border-radius: 20px; width: auto; font-size: 13px; font-weight: 500;" onchange="applySort(this.value)">
+                        <option value="newest" selected="@(ViewBag.SortBy == "newest" || string.IsNullOrEmpty(ViewBag.SortBy as string) ? "selected" : null)">New Arrivals</option>
+                        <option value="price_asc" selected="@(ViewBag.SortBy == "price_asc" ? "selected" : null)">Price: Low to High</option>
+                        <option value="price_desc" selected="@(ViewBag.SortBy == "price_desc" ? "selected" : null)">Price: High to Low</option>
+                        <option value="rating" selected="@(ViewBag.SortBy == "rating" ? "selected" : null)">Top Rated</option>
+                    </select>
+                </div>
+            </div>
+
+            @if (Model.Products == null || Model.Products.Count == 0)
+            {
+                <div class="text-center py-5 bg-white border border-light rounded-4 shadow-sm">
+                    <i class="bi bi-search fs-1 text-muted d-block mb-3"></i>
+                    <h3>No products found</h3>
+                    <p class="text-muted">Try clearing filters or search terms.</p>
+                    <a asp-action="Index" class="btn btn-primary px-4 rounded-pill">Reset Filters</a>
+                </div>
+            }
+            else
+            {
+                <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 g-4" id="productsGrid">
+                    @foreach (var prod in Model.Products)
+                    {
+                        var prodPriceInvariant = (prod.DiscountPrice ?? prod.Price).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        var prodRatingInvariant = prod.Rating.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                        <div class="col product-grid-card-item" data-brand="@(prod.Brand ?? "")" data-price="@prodPriceInvariant" data-rating="@prodRatingInvariant">
+                            <div class="product-box">
+                                @if (prod.DiscountPrice.HasValue)
+                                {
+                                    var pct = (int)Math.Round((1 - (prod.DiscountPrice.Value / prod.Price)) * 100);
+                                    <div class="discount-badge-absolute">@pct% OFF</div>
+                                }
+                                <!-- Wishlist Heart Icon -->
+                                <form asp-controller="Wishlist" asp-action="Add" asp-route-productId="@prod.ProductId" method="post">
+                                    <button type="submit" class="wishlist-heart-btn" title="Add to Wishlist">
+                                        <i class="bi bi-heart-fill"></i>
+                                    </button>
+                                </form>
+
+                                <!-- Product Image Container -->
+                                @{
+                                    var gridSecondaryImg = prod.ProductImages?.FirstOrDefault(pi => !string.IsNullOrEmpty(pi.ImageUrl) && pi.ImageUrl != prod.ImageUrl);
+                                }
+                                <a asp-controller="Product" asp-action="Details" asp-route-id="@prod.ProductId" class="prod-img-container @(gridSecondaryImg != null ? "has-secondary" : "")">
+                                    <img src="@(string.IsNullOrEmpty(prod.ImageUrl) ? "https://placehold.co/400x400?text=No+Image" : prod.ImageUrl)" class="main-img" alt="@prod.Name" />
+                                    @if (gridSecondaryImg != null)
+                                    {
+                                        <img src="@gridSecondaryImg.ImageUrl" class="hover-img" alt="@prod.Name" />
+                                    }
+                                </a>
+
+                                <!-- Product Details -->
+                                <div class="product-box-body">
+                                    <span class="product-brand-text">@prod.Brand</span>
+                                    <a asp-controller="Product" asp-action="Details" asp-route-id="@prod.ProductId" class="product-title-text text-decoration-none">
+                                        @prod.Name
+                                    </a>
+                                    
+                                    <!-- Ratings -->
+                                    <div class="rating-wrap">
+                                        <div class="rating-stars">
+                                            @for (int i = 1; i <= 5; i++)
+                                            {
+                                                if (i <= Math.Round(prod.Rating))
+                                                {
+                                                    <i class="bi bi-star-fill"></i>
+                                                }
+                                                else
+                                                {
+                                                    <i class="bi bi-star"></i>
+                                                }
+                                            }
+                                        </div>
+                                        <span>(@prod.Rating.ToString("F1"))</span>
+                                    </div>
+
+                                    <!-- Price -->
+                                    <div class="price-layout-wrap mb-3">
+                                        @if (prod.DiscountPrice.HasValue)
+                                        {
+                                            <span class="price-final-bold">₹@prod.DiscountPrice.Value.ToString("N0")</span>
+                                            <span class="price-strike-grey">₹@prod.Price.ToString("N0")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="price-final-bold">₹@prod.Price.ToString("N0")</span>
+                                        }
+                                    </div>
+
+                                    <!-- Action Buttons -->
+                                    <div class="d-flex gap-2 mt-auto">
+                                        @if (prod.Stock > 0)
+                                        {
+                                            <form asp-controller="Cart" asp-action="Add" method="post" class="w-50 form-ajax-add-to-cart">
+                                                <input type="hidden" name="productId" value="@prod.ProductId" />
+                                                <input type="hidden" name="quantity" value="1" />
+                                                <button type="submit" class="btn btn-sm btn-outline-custom btn-action-add w-100" title="Add to Shopping Cart">
+                                                    <i class="bi bi-cart-plus me-1"></i>Add
+                                                </button>
+                                            </form>
+
+                                            <form asp-controller="Cart" asp-action="BuyNow" method="post" class="w-50">
+                                                <input type="hidden" name="productId" value="@prod.ProductId" />
+                                                <input type="hidden" name="quantity" value="1" />
+                                                <button type="submit" class="btn btn-sm btn-action-buy-now w-100" title="Buy Now and proceed to checkout">
+                                                    <i class="bi bi-lightning-charge-fill me-1"></i>Buy Now
+                                                </button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <button class="btn btn-sm btn-secondary btn-action-add w-100 disabled">Sold Out</button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <!-- Paging pagination -->
+                @if (Model.TotalCount > Model.PageSize)
+                {
+                    var totalPages = (int)Math.Ceiling((double)Model.TotalCount / Model.PageSize);
+                    <nav class="d-flex justify-content-center mt-5" id="paginationNav">
+                        <ul class="pagination pagination-sm" style="border-radius: 50px; overflow: hidden; box-shadow: var(--box-shadow); border: 1px solid #e2e8f0;">
+                            <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                                <a class="page-link py-2 px-3 border-0 bg-white text-muted" asp-action="Index" asp-route-page="@(Model.Page - 1)" asp-route-category="@currentCategory" asp-route-search="@searchTerm">Previous</a>
+                            </li>
+                            @for (int p = 1; p <= totalPages; p++)
+                            {
+                                <li class="page-item @(Model.Page == p ? "active" : "")">
+                                    <a class="page-link py-2 px-3 border-0 @(Model.Page == p ? "bg-primary text-white" : "bg-white text-dark")" asp-action="Index" asp-route-page="@p" asp-route-category="@currentCategory" asp-route-search="@searchTerm">@p</a>
+                                </li>
+                            }
+                            <li class="page-item @(Model.Page == totalPages ? "disabled" : "")">
+                                <a class="page-link py-2 px-3 border-0 bg-white text-muted" asp-action="Index" asp-route-page="@(Model.Page + 1)" asp-route-category="@currentCategory" asp-route-search="@searchTerm">Next</a>
+                            </li>
+                        </ul>
+                    </nav>
+                }
+            }
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Real-time pricing slider and dynamic filtering
+        const priceRange = document.getElementById('priceRange');
+        const priceVal = document.getElementById('priceVal');
+        
+        function filterProducts() {
+            // Find selected brands
+            const allBrandCheckboxes = document.querySelectorAll('.brand-filter-check');
+            const checkedBrandElements = document.querySelectorAll('.brand-filter-check:checked');
+            const checkedBrands = Array.from(checkedBrandElements)
+                .map(c => (c.getAttribute('data-brand') || '').trim().toLowerCase());
+            
+            const isAllBrands = (allBrandCheckboxes.length === 0) || (checkedBrandElements.length === allBrandCheckboxes.length);
+
+            // Find max price limit
+            const maxPriceAttr = priceRange ? parseFloat(priceRange.getAttribute('max')) : 1000000;
+            const currentMaxPrice = priceRange ? parseFloat(priceRange.value) : 1000000;
+            const isMaxPriceUnrestricted = currentMaxPrice >= maxPriceAttr;
+            
+            // Find selected minimum rating
+            const ratingRadio = document.querySelector('input[name="ratingFilter"]:checked');
+            const minRating = ratingRadio ? parseFloat(ratingRadio.value) : 0;
+            
+            let visibleCount = 0;
+            
+            document.querySelectorAll('.product-grid-card-item').forEach(card => {
+                const brand = (card.getAttribute('data-brand') || '').trim().toLowerCase();
+                const price = parseFloat(card.getAttribute('data-price')) || 0;
+                const rating = parseFloat(card.getAttribute('data-rating')) || 0;
+                
+                const brandMatch = isAllBrands || (brand && checkedBrands.includes(brand));
+                const priceMatch = isMaxPriceUnrestricted || (price <= currentMaxPrice);
+                const ratingMatch = rating >= minRating;
+                
+                if (brandMatch && priceMatch && ratingMatch) {
+                    card.classList.remove('d-none');
+                    visibleCount++;
+                } else {
+                    card.classList.add('d-none');
+                }
+            });
+            
+            // Update visible items count badge
+            const countBadge = document.getElementById('visibleCount');
+            if (countBadge) {
+                countBadge.textContent = visibleCount;
+            }
+        }
+
+        // Attach listeners
+        if (priceRange && priceVal) {
+            priceRange.addEventListener('input', (e) => {
+                const val = parseInt(e.target.value).toLocaleString('en-IN');
+                priceVal.textContent = '₹' + val;
+                filterProducts();
+            });
+        }
+        
+        document.querySelectorAll('.brand-filter-check').forEach(chk => {
+            chk.addEventListener('change', filterProducts);
+        });
+        
+        document.querySelectorAll('input[name="ratingFilter"]').forEach(radio => {
+            radio.addEventListener('change', filterProducts);
+        });
+
+        // Initialize filtering
+        filterProducts();
+
+        // Coupon Copy Helper
+        function copyCouponCode(code) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(code).then(() => {
+                    showCopiedFeedback();
+                }).catch(() => {
+                    fallbackCopy(code);
+                });
+            } else {
+                fallbackCopy(code);
+            }
+        }
+
+        function fallbackCopy(code) {
+            const tempInput = document.createElement('input');
+            tempInput.value = code;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            showCopiedFeedback();
+        }
+
+        function showCopiedFeedback() {
+            const btn = document.getElementById('btnCopyCoupon');
+            const icon = document.getElementById('copyIcon');
+            const text = document.getElementById('copyBtnText');
+            if (btn && icon && text) {
+                btn.classList.remove('btn-outline-primary');
+                btn.classList.add('btn-success', 'text-white');
+                icon.className = 'bi bi-check-lg';
+                text.textContent = 'Copied!';
+                setTimeout(() => {
+                    btn.classList.remove('btn-success', 'text-white');
+                    btn.classList.add('btn-outline-primary');
+                    icon.className = 'bi bi-clipboard';
+                    text.textContent = 'Copy Code';
+                }, 2000);
+            }
+        }
+
+        function applySort(val) {
+            const url = new URL(window.location.href);
+            url.searchParams.set('sortBy', val);
+            url.searchParams.delete('page');
+            window.location.href = url.toString();
+        }
+    </script>
+}

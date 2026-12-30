@@ -1,0 +1,171 @@
+@model ProjectMVC.Models.ProductListWithPagingViewModel
+
+@{
+    ViewData["Title"] = "Manage Products";
+}
+
+<style>
+    .sidebar-admin {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        padding: 1.5rem;
+    }
+
+    .sidebar-admin-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        color: #4a5568;
+        font-weight: 500;
+        text-decoration: none;
+        transition: var(--transition);
+    }
+
+    .sidebar-admin-link:hover, .sidebar-admin-link.active {
+        background: var(--primary);
+        color: white;
+    }
+
+    .action-btn-pill {
+        border-radius: 8px;
+        font-weight: 500;
+        font-size: 0.85rem;
+    }
+</style>
+
+<div class="row g-4">
+    <!-- Admin Sidebar -->
+    <div class="col-lg-3">
+        <partial name="_AdminSidebar" model='"Products"' />
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="col-lg-9">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+            <div class="d-flex align-items-center gap-3">
+                <h2 class="fw-bold mb-0 text-dark"><i class="bi bi-box me-2 text-primary"></i>Manage Products</h2>
+                <!-- Category & Search Filter -->
+                <form method="get" asp-action="Products" class="d-flex align-items-center gap-2 m-0">
+                    <input type="text" name="search" class="form-control form-control-sm border-secondary-subtle" placeholder="Search products..." style="width: 180px; border-radius: 8px;" value="@ViewBag.SearchTerm">
+                    <select name="category" class="form-select form-select-sm border-secondary-subtle" style="width: 150px; border-radius: 8px;" onchange="this.form.submit()">
+                        <option value="">All Categories</option>
+                        @foreach (var cat in ViewBag.Categories as List<ProjectMVC.Models.CategoryViewModel> ?? new())
+                        {
+                            if (ViewBag.CurrentCategory as int? == cat.CategoryId)
+                            {
+                                <option value="@cat.CategoryId" selected>@cat.Name</option>
+                            }
+                            else
+                            {
+                                <option value="@cat.CategoryId">@cat.Name</option>
+                            }
+                        }
+                    </select>
+                    <button class="btn btn-sm btn-outline-secondary" type="submit" style="border-radius: 8px;" title="Search"><i class="bi bi-search"></i></button>
+                    @if (!string.IsNullOrEmpty(ViewBag.SearchTerm) || ViewBag.CurrentCategory != null)
+                    {
+                        <a asp-action="Products" class="btn btn-sm btn-outline-danger" style="border-radius: 8px;" title="Clear filters"><i class="bi bi-x-lg"></i></a>
+                    }
+                </form>
+            </div>
+            <a asp-action="CreateProduct" class="btn btn-custom-primary"><i class="bi bi-plus-circle me-1"></i> Add Product</a>
+        </div>
+
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            @if (Model.Products == null || Model.Products.Count == 0)
+            {
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-box fs-1 d-block mb-3"></i>
+                    No products found in inventory.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle border-0">
+                        <thead>
+                            <tr class="text-muted border-bottom">
+                                <th scope="col" class="pb-3" style="width: 40%;">Product</th>
+                                <th scope="col" class="pb-3" style="width: 15%;">Brand</th>
+                                <th scope="col" class="pb-3 text-end" style="width: 15%;">Price</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 10%;">Stock</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 20%;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var prod in Model.Products)
+                            {
+                                <tr class="border-bottom">
+                                    <td class="py-3">
+                                        <div class="d-flex align-items-center gap-3">
+                                            <img src="@(string.IsNullOrEmpty(prod.ImageUrl) ? "https://placehold.co/800x800?text=No+Image" : prod.ImageUrl)" class="img-fluid rounded border" style="width: 45px; height: 45px; object-fit: contain;" alt="" />
+                                            <div>
+                                                <span class="fw-bold text-dark d-block">@prod.Name</span>
+                                                <small class="text-muted text-uppercase">@prod.CategoryName</small>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td class="py-3 text-muted">@prod.Brand</td>
+                                    <td class="py-3 text-end fw-bold">
+                                        @if (prod.DiscountPrice.HasValue)
+                                        {
+                                            <span class="text-dark d-block">₹@prod.DiscountPrice.Value.ToString("N2")</span>
+                                            <small class="text-muted text-decoration-line-through">₹@prod.Price.ToString("N2")</small>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-dark">₹@prod.Price.ToString("N2")</span>
+                                        }
+                                    </td>
+                                    <td class="py-3 text-center">
+                                        @if (prod.Stock <= 5)
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger px-2.5 py-1.5" style="border-radius: 6px;">@prod.Stock (Low)</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-success-subtle text-success px-2.5 py-1.5" style="border-radius: 6px;">@prod.Stock</span>
+                                        }
+                                    </td>
+                                    <td class="py-3 text-center">
+                                        <div class="d-flex gap-2 justify-content-center">
+                                            <a asp-action="EditProduct" asp-route-id="@prod.ProductId" class="btn btn-sm btn-light border action-btn-pill px-3"><i class="bi bi-pencil me-1"></i>Edit</a>
+                                            <form asp-action="DeleteProduct" asp-route-id="@prod.ProductId" method="post" onsubmit="return confirm('Are you sure you want to soft delete this product?')">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger action-btn-pill px-3"><i class="bi bi-trash me-1"></i>Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Paging -->
+                @if (Model.TotalCount > Model.PageSize)
+                {
+                    var totalPages = (int)Math.Ceiling((double)Model.TotalCount / Model.PageSize);
+                    <nav class="d-flex justify-content-center mt-4">
+                        <ul class="pagination">
+                            <li class="page-item @(Model.Page == 1 ? "disabled" : "")">
+                                <a class="page-link" asp-action="Products" asp-route-page="@(Model.Page - 1)" asp-route-category="@ViewBag.CurrentCategory" asp-route-search="@ViewBag.SearchTerm">Previous</a>
+                            </li>
+                            @for (int p = 1; p <= totalPages; p++)
+                            {
+                                <li class="page-item @(Model.Page == p ? "active" : "")">
+                                    <a class="page-link" asp-action="Products" asp-route-page="@p" asp-route-category="@ViewBag.CurrentCategory" asp-route-search="@ViewBag.SearchTerm">@p</a>
+                                </li>
+                            }
+                            <li class="page-item @(Model.Page == totalPages ? "disabled" : "")">
+                                <a class="page-link" asp-action="Products" asp-route-page="@(Model.Page + 1)" asp-route-category="@ViewBag.CurrentCategory" asp-route-search="@ViewBag.SearchTerm">Next</a>
+                            </li>
+                        </ul>
+                    </nav>
+                }
+            }
+        </div>
+    </div>
+</div>

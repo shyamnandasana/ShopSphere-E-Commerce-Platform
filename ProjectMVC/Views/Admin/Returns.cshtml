@@ -1,0 +1,118 @@
+@model List<ProjectMVC.Models.ReturnResponseViewModel>
+
+@{
+    ViewData["Title"] = "Manage Returns";
+}
+
+<style>
+    .sidebar-admin {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        padding: 1.5rem;
+    }
+
+    .sidebar-admin-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        color: #4a5568;
+        font-weight: 500;
+        text-decoration: none;
+        transition: var(--transition);
+    }
+
+    .sidebar-admin-link:hover, .sidebar-admin-link.active {
+        background: var(--primary);
+        color: white;
+    }
+</style>
+
+<div class="row g-4">
+    <!-- Admin Sidebar -->
+    <div class="col-lg-3">
+        <partial name="_AdminSidebar" model='"Returns"' />
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="col-lg-9">
+        <h2 class="fw-bold mb-4 text-dark"><i class="bi bi-arrow-counterclockwise me-2 text-primary"></i>Manage Return Requests</h2>
+
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            @if (Model == null || Model.Count == 0)
+            {
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-arrow-counterclockwise fs-1 d-block mb-3"></i>
+                    No return requests filed yet.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle border-0">
+                        <thead>
+                            <tr class="text-muted border-bottom">
+                                <th scope="col" class="pb-3" style="width: 10%;">ID</th>
+                                <th scope="col" class="pb-3" style="width: 10%;">Order ID</th>
+                                <th scope="col" class="pb-3" style="width: 20%;">Customer</th>
+                                <th scope="col" class="pb-3" style="width: 20%;">Reason</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 10%;">Type</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 10%;">Status</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 20%;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ret in Model)
+                            {
+                                var statusBadge = "bg-secondary";
+                                if (ret.Status == "Requested") statusBadge = "bg-warning-subtle text-warning-emphasis border border-warning";
+                                else if (ret.Status == "Approved") statusBadge = "bg-primary-subtle text-primary-emphasis border border-primary";
+                                else if (ret.Status == "Rejected") statusBadge = "bg-danger-subtle text-danger-emphasis border border-danger";
+                                else if (ret.Status == "Refunded") statusBadge = "bg-success-subtle text-success-emphasis border border-success";
+
+                                <tr class="border-bottom">
+                                    <td class="py-3.5 fw-bold">#@ret.ReturnId</td>
+                                    <td class="py-3.5 fw-bold">#@ret.OrderId</td>
+                                    <td class="py-3.5">
+                                        <span class="fw-semibold text-dark d-block">@ret.UserFullName</span>
+                                        <small class="text-muted">@ret.RequestedAt.ToLocalTime().ToString("d")</small>
+                                    </td>
+                                    <td class="py-3.5"><span class="small text-muted text-wrap d-block" style="max-width: 200px;">@ret.Reason</span></td>
+                                    <td class="py-3.5 text-center fw-semibold text-muted">@ret.ReturnType</td>
+                                    <td class="py-3.5 text-center">
+                                        <span class="badge @statusBadge px-2 py-1 fs-xs">@ret.Status</span>
+                                    </td>
+                                    <td class="py-3.5">
+                                        @if (ret.Status == "Requested")
+                                        {
+                                            <div class="d-flex flex-column gap-1.5 align-items-center">
+                                                <form asp-action="ResolveReturn" method="post" class="d-inline">
+                                                    <input type="hidden" name="returnId" value="@ret.ReturnId" />
+                                                    <input type="hidden" name="status" value="Approved" />
+                                                    <input type="hidden" name="adminNote" value="Approved and Refund processed." />
+                                                    <button type="submit" class="btn btn-sm btn-success w-100" style="font-size: 0.75rem; border-radius: 6px;">Approve & Refund</button>
+                                                </form>
+                                                <form asp-action="ResolveReturn" method="post" class="d-inline">
+                                                    <input type="hidden" name="returnId" value="@ret.ReturnId" />
+                                                    <input type="hidden" name="status" value="Rejected" />
+                                                    <input type="hidden" name="adminNote" value="Rejected. Item does not qualify." />
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger w-100" style="font-size: 0.75rem; border-radius: 6px;">Reject Request</button>
+                                                </form>
+                                            </div>
+                                        }
+                                        else
+                                        {
+                                            <span class="text-muted small">Resolved</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

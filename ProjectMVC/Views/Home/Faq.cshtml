@@ -1,0 +1,64 @@
+@{
+    ViewData["Title"] = "Frequently Asked Questions";
+}
+
+<div class="container py-4">
+    <div class="card border-0 shadow-sm p-4 mb-4 text-center bg-white" style="border-radius: 20px;">
+        <h2 class="fw-bold text-dark mb-1"><i class="bi bi-question-circle text-primary me-2"></i>Frequently Asked Questions</h2>
+        <p class="text-muted small mb-0">Answers to common questions regarding delivery, online payments, returns, and coupons.</p>
+    </div>
+
+    <div class="accordion accordion-flush card border-0 shadow-sm p-3 bg-white" id="faqAccordion" style="border-radius: 20px;">
+        <div class="accordion-item border-bottom py-2">
+            <h2 class="accordion-header" id="faq1">
+                <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#collapse1">
+                    How do I track my order once dispatched?
+                </button>
+            </h2>
+            <div id="collapse1" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                <div class="accordion-body text-muted small">
+                    Once your order is handed over to our courier partner (BlueDart, Delhivery, DTDC, etc.), an AWB tracking number and link are displayed directly on your <strong>Order Details</strong> page with live status updates.
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item border-bottom py-2">
+            <h2 class="accordion-header" id="faq2">
+                <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#collapse2">
+                    Can I cancel my order before it ships?
+                </button>
+            </h2>
+            <div id="collapse2" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                <div class="accordion-body text-muted small">
+                    Yes! You can cancel any order while it is in <strong>Pending</strong> or <strong>Processing</strong> status directly from your <strong>My Orders</strong> page. The items will be instantly restocked and any prepaid amount will be refunded.
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item border-bottom py-2">
+            <h2 class="accordion-header" id="faq3">
+                <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#collapse3">
+                    What payment methods do you accept?
+                </button>
+            </h2>
+            <div id="collapse3" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                <div class="accordion-body text-muted small">
+                    We accept all major payment methods including UPI (Google Pay, PhonePe, Paytm), Credit & Debit cards (Visa, MasterCard, RuPay), Net Banking via Razorpay, as well as Cash on Delivery (COD).
+                </div>
+            </div>
+        </div>
+
+        <div class="accordion-item py-2">
+            <h2 class="accordion-header" id="faq4">
+                <button class="accordion-button collapsed fw-bold text-dark" type="button" data-bs-toggle="collapse" data-bs-target="#collapse4">
+                    How does the 7-day return policy work?
+                </button>
+            </h2>
+            <div id="collapse4" class="accordion-collapse collapse" data-bs-parent="#faqAccordion">
+                <div class="accordion-body text-muted small">
+                    Once an item has been marked as Delivered, you can click on <strong>Request Return</strong> from the order details screen, choose your reason, and submit. Once approved by our team, your refund is credited within 3-5 business days.
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

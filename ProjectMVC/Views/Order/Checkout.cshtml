@@ -1,0 +1,166 @@
+@model ProjectMVC.Models.OrderCreateViewModel
+
+@{
+    ViewData["Title"] = "Secure Checkout";
+    var cart = ViewBag.Cart as ProjectMVC.Models.CartViewModel ?? new();
+    var discount = ViewBag.Discount as decimal? ?? 0m;
+    var couponCode = ViewBag.CouponCode as string ?? "";
+    var finalTotal = ViewBag.FinalTotal as decimal? ?? (cart.TotalAmount - discount);
+    var savedAddresses = ViewBag.SavedAddresses as List<ProjectMVC.Models.AddressViewModel> ?? new();
+}
+
+<h2 class="fw-bold mb-4 text-dark"><i class="bi bi-shield-check me-2 text-primary"></i>Secure Checkout</h2>
+
+<div class="row g-4">
+    <!-- Shipping Address & Payment Form (Left Column) -->
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 20px; background: white;">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="fw-bold mb-0 text-dark"><i class="bi bi-geo-alt-fill text-primary me-2"></i>Shipping & Delivery</h4>
+                <a asp-controller="Address" asp-action="Create" class="btn btn-sm btn-outline-primary rounded-pill">
+                    <i class="bi bi-plus-circle me-1"></i>Pin New Address
+                </a>
+            </div>
+
+            @if (savedAddresses.Any())
+            {
+                <div class="mb-3">
+                    <label class="form-label fw-semibold text-muted small">Choose from your saved addresses</label>
+                    <select id="savedAddressSelect" class="form-select mb-2" style="border-radius: 10px;">
+                        <option value="">-- Select a saved address --</option>
+                        @foreach (var addr in savedAddresses)
+                        {
+                            <option value="@addr.FullAddress (City: @addr.City, State: @addr.State, PIN: @addr.PostalCode)" selected="@(addr.IsDefault ? "selected" : null)">
+                                @(addr.IsDefault ? "⭐ [DEFAULT] " : "")@addr.FullAddress - @addr.City (@addr.PostalCode)
+                            </option>
+                        }
+                    </select>
+                </div>
+            }
+
+            <form asp-action="Checkout" method="post" id="checkoutForm">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="CouponCode" id="hiddenCouponCode" value="@couponCode" />
+
+                <div class="mb-4">
+                    <label asp-for="ShippingAddress" class="form-label fw-bold text-muted small">Delivery Address *</label>
+                    <textarea asp-for="ShippingAddress" id="shippingAddressInput" class="form-control" rows="3" placeholder="Enter your full street address, flat/building number, city, state and PIN code..." style="border-radius: 12px;" required></textarea>
+                    <span asp-validation-for="ShippingAddress" class="text-danger small"></span>
+                </div>
+
+                <div class="mb-4">
+                    <label asp-for="Notes" class="form-label fw-bold text-muted small">Order Notes (Optional)</label>
+                    <textarea asp-for="Notes" class="form-control" rows="2" placeholder="Special delivery instructions, landmarks, etc." style="border-radius: 12px;"></textarea>
+                </div>
+
+                <hr class="text-muted my-4" />
+
+                <h4 class="fw-bold mb-3 text-dark"><i class="bi bi-wallet2 text-primary me-2"></i>Payment Method</h4>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-6">
+                        <div class="card p-3 border hover-lift" style="border-radius: 12px; cursor: pointer;" onclick="selectPayment('Razorpay')">
+                            <div class="d-flex align-items-center gap-3">
+                                <input type="radio" asp-for="PaymentMethod" id="payRazorpay" value="Online" checked class="form-check-input" style="width: 20px; height: 20px;" />
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-dark">Online Payment</h6>
+                                    <small class="text-muted">Cards / UPI / NetBanking</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card p-3 border hover-lift" style="border-radius: 12px; cursor: pointer;" onclick="selectPayment('COD')">
+                            <div class="d-flex align-items-center gap-3">
+                                <input type="radio" asp-for="PaymentMethod" id="payCOD" value="COD" class="form-check-input" style="width: 20px; height: 20px;" />
+                                <div>
+                                    <h6 class="fw-bold mb-0 text-dark">Cash on Delivery</h6>
+                                    <small class="text-muted">Pay at doorstep</small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-grid mt-4">
+                    <button type="submit" class="btn btn-primary btn-lg py-3 d-flex align-items-center justify-content-center gap-2 shadow-sm fw-bold">
+                        <i class="bi bi-credit-card-2-back"></i> <span id="placeOrderBtnText">Place Order (₹@finalTotal.ToString("N2"))</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Order Summary Section (Right Column) -->
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h4 class="fw-bold mb-0 text-dark"><i class="bi bi-receipt text-primary me-2"></i>Order Summary</h4>
+                <a asp-controller="Cart" asp-action="Index" class="btn btn-sm btn-outline-secondary rounded-pill px-3" title="Edit items or apply coupons in cart">
+                    <i class="bi bi-pencil me-1"></i>Edit Cart
+                </a>
+            </div>
+            
+            <div class="d-flex flex-column gap-3 mb-4" style="max-height: 250px; overflow-y: auto; padding-right: 0.25rem;">
+                @foreach (var item in cart.CartItems)
+                {
+                    <div class="d-flex align-items-center justify-content-between gap-3 border-bottom pb-2.5">
+                        <div class="d-flex align-items-center gap-3">
+                            <img src="@(string.IsNullOrEmpty(item.ProductImageUrl) ? "https://placehold.co/100x100?text=No+Image" : item.ProductImageUrl)" class="img-fluid rounded-3 border" style="width: 45px; height: 45px; object-fit: contain;" alt="" />
+                            <div>
+                                <span class="fw-bold text-dark d-block text-truncate" style="max-width: 170px;">@item.ProductName</span>
+                                <small class="text-muted">Qty: @item.Quantity × ₹@item.UnitPrice.ToString("N2")</small>
+                            </div>
+                        </div>
+                        <span class="fw-bold text-muted">₹@item.Subtotal.ToString("N2")</span>
+                    </div>
+                }
+            </div>
+
+            <div class="d-flex justify-content-between mb-2">
+                <span class="text-muted">Subtotal</span>
+                <span class="fw-semibold text-dark">₹@cart.TotalAmount.ToString("N2")</span>
+            </div>
+
+            @if (discount > 0)
+            {
+                <div class="d-flex justify-content-between mb-2 text-success">
+                    <span><i class="bi bi-tag-fill me-1"></i>Coupon Applied (<span class="fw-bold">@couponCode</span>)</span>
+                    <span class="fw-bold">- ₹@discount.ToString("N2")</span>
+                </div>
+            }
+
+            <div class="d-flex justify-content-between mb-3">
+                <span class="text-muted">Delivery</span>
+                <span class="text-success fw-bold">FREE</span>
+            </div>
+
+            <hr class="text-muted my-3" />
+
+            <div class="d-flex justify-content-between align-items-center">
+                <span class="fw-bold text-dark fs-5">Amount Payable</span>
+                <span class="fw-extrabold text-primary fs-4" id="finalTotalText">₹@finalTotal.ToString("N2")</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        function selectPayment(mode) {
+            if (mode === 'Razorpay') {
+                document.getElementById('payRazorpay').checked = true;
+            } else if (mode === 'COD') {
+                document.getElementById('payCOD').checked = true;
+            }
+        }
+
+        // Auto-fill address on selection change
+        document.getElementById('savedAddressSelect')?.addEventListener('change', function () {
+            if (this.value) {
+                document.getElementById('shippingAddressInput').value = this.value;
+            }
+        });
+    </script>
+}

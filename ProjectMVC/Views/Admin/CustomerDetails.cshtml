@@ -1,0 +1,224 @@
+@model ProjectMVC.Models.CustomerDetailsViewModel
+@{
+    ViewData["Title"] = $"Customer Details - {Model.Customer.FullName}";
+    var c = Model.Customer;
+}
+
+<div class="row g-4">
+    <!-- Admin Sidebar -->
+    <div class="col-lg-3">
+        <partial name="_AdminSidebar" model='"Customers"' />
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="col-lg-9">
+        <nav aria-label="breadcrumb" class="mb-3">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a asp-action="Dashboard">Dashboard</a></li>
+                <li class="breadcrumb-item"><a asp-action="Customers">Customers</a></li>
+                <li class="breadcrumb-item active" aria-current="page">@c.FullName</li>
+            </ol>
+        </nav>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success border-0 shadow-sm rounded-4 mb-4">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+        </div>
+    }
+    @if (TempData["WarningMessage"] != null)
+    {
+        <div class="alert alert-warning border-0 shadow-sm rounded-4 mb-4">
+            <i class="bi bi-info-circle-fill me-2"></i>@TempData["WarningMessage"]
+        </div>
+    }
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger border-0 shadow-sm rounded-4 mb-4">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+        </div>
+    }
+
+    <!-- Profile Header Card -->
+    <div class="card border-0 shadow-sm rounded-4 mb-4 overflow-hidden">
+        <div class="card-body p-4">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold fs-3 shadow" style="width: 64px; height: 64px; background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);">
+                        @(!string.IsNullOrEmpty(c.FullName) ? c.FullName.Substring(0, 1).ToUpper() : "U")
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2">
+                            <h3 class="fw-bold mb-0 text-dark">@c.FullName</h3>
+                            @if (c.IsActive)
+                            {
+                                <span class="badge bg-success-subtle text-success border border-success-subtle px-3 py-1 rounded-pill small">Active</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger-subtle text-danger border border-danger-subtle px-3 py-1 rounded-pill small">Disabled</span>
+                            }
+                        </div>
+                        <p class="text-muted mb-0 small">User ID: <code>@c.UserId</code></p>
+                    </div>
+                </div>
+
+                <div class="d-flex gap-2">
+                    <form asp-action="ToggleCustomerStatus" asp-route-id="@c.UserId" method="post" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn @(c.IsActive ? "btn-outline-danger" : "btn-outline-success") rounded-pill px-4">
+                            <i class="bi @(c.IsActive ? "bi-person-x me-1" : "bi-person-check me-1")"></i>
+                            @(c.IsActive ? "Disable Account" : "Activate Account")
+                        </button>
+                    </form>
+                    <a asp-action="Customers" class="btn btn-outline-secondary rounded-pill px-4">Back</a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Send Exclusive Offer Card for this Customer -->
+    @{
+        var activeCoupons = ViewBag.ActiveCoupons as List<ProjectMVC.Models.CouponViewModel> ?? new();
+    }
+    @if (activeCoupons.Count > 0)
+    {
+        <div class="card border-0 shadow-sm rounded-4 p-4 mb-4 bg-white">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h5 class="fw-bold mb-1 text-dark"><i class="bi bi-gift-fill text-warning me-2"></i>Send Exclusive Coupon Offer to @c.FullName</h5>
+                    <p class="text-muted small mb-0">Reward this customer with a private discount notification that only appears in their notification bell and checkout panel.</p>
+                </div>
+                <form asp-action="SendCouponToCustomer" method="post" class="d-flex gap-2 align-items-center">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="userId" value="@c.UserId" />
+                    <select name="couponId" class="form-select rounded-pill px-3 py-2" style="min-width: 200px; font-size: 14px;" required>
+                        <option value="">Select a Coupon...</option>
+                        @foreach (var cp in activeCoupons)
+                        {
+                            <option value="@cp.CouponId">@cp.Code - @(cp.DiscountType == "Percentage" ? $"{cp.DiscountValue}% Off" : (cp.DiscountType == "FreeShipping" ? "Free Shipping" : $"₹{cp.DiscountValue} Off"))</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn btn-primary rounded-pill px-4 py-2 text-nowrap">
+                        <i class="bi bi-send-fill me-1"></i>Send Offer
+                    </button>
+                </form>
+            </div>
+        </div>
+    }
+
+    <!-- Stats & Contact Grid -->
+    <div class="row g-4 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <h6 class="text-muted fw-bold mb-3"><i class="bi bi-person-lines-fill me-2 text-primary"></i>Contact Information</h6>
+                <p class="mb-2"><strong>Email:</strong> <a href="mailto:@c.Email" class="text-decoration-none">@c.Email</a></p>
+                <p class="mb-2"><strong>Phone:</strong> @(string.IsNullOrEmpty(c.PhoneNumber) ? "Not Provided" : c.PhoneNumber)</p>
+                <p class="mb-2"><strong>Joined:</strong> @c.CreatedAt.ToString("MMMM dd, yyyy (hh:mm tt)")</p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-primary-subtle text-primary">
+                <h6 class="fw-bold mb-2"><i class="bi bi-cart-check-fill me-2"></i>Total Purchases</h6>
+                <h2 class="fw-extrabold mb-1">@c.TotalOrders</h2>
+                <p class="small mb-0">Total orders placed on ShopSphere</p>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100 bg-success-subtle text-success">
+                <h6 class="fw-bold mb-2"><i class="bi bi-currency-rupee me-2"></i>Total Revenue Spent</h6>
+                <h2 class="fw-extrabold mb-1">₹@c.TotalSpent.ToString("N2")</h2>
+                <p class="small mb-0">Total successful paid transactions</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Address & Order Lists -->
+    <div class="row g-4">
+        <!-- Saved Addresses -->
+        <div class="col-lg-4">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-geo-alt-fill text-primary me-2"></i>Saved Delivery Addresses (@Model.Addresses.Count)</h5>
+                @if (!Model.Addresses.Any())
+                {
+                    <p class="text-muted small">No saved addresses for this customer.</p>
+                }
+                else
+                {
+                    <div class="d-flex flex-column gap-3">
+                        @foreach (var addr in Model.Addresses)
+                        {
+                            <div class="p-3 bg-light rounded-3 border @(addr.IsDefault ? "border-primary" : "")">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold text-dark">@(string.IsNullOrEmpty(addr.FullName) ? "Address" : addr.FullName)</span>
+                                    @if (addr.IsDefault)
+                                    {
+                                        <span class="badge bg-primary">Default</span>
+                                    }
+                                </div>
+                                <p class="text-muted small mb-1">@addr.FullAddress</p>
+                                <small class="text-muted d-block">City: @addr.City, State: @addr.State - @addr.PostalCode</small>
+                                <span class="badge bg-white text-dark border mt-1 small">
+                                    Lat: @addr.Latitude.ToString("F4"), Lng: @addr.Longitude.ToString("F4")
+                                </span>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+
+        <!-- Recent Order History -->
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm rounded-4 p-4 h-100">
+                <h5 class="fw-bold mb-3 text-dark"><i class="bi bi-clock-history text-primary me-2"></i>Order History (@Model.Orders.Count)</h5>
+                @if (!Model.Orders.Any())
+                {
+                    <p class="text-muted small">No orders placed by this customer yet.</p>
+                }
+                else
+                {
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Order ID</th>
+                                    <th>Date</th>
+                                    <th>Amount</th>
+                                    <th>Payment Status</th>
+                                    <th>Order Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var ord in Model.Orders)
+                                {
+                                    <tr>
+                                        <td><strong>#@ord.OrderId</strong></td>
+                                        <td>@ord.OrderDate.ToString("MMM dd, yyyy")</td>
+                                        <td class="fw-bold">₹@ord.TotalAmount.ToString("N2")</td>
+                                        <td>
+                                            @if (ord.PaymentStatus == "Paid")
+                                            {
+                                                <span class="badge bg-success-subtle text-success">Paid</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="badge bg-warning-subtle text-warning">@ord.PaymentStatus</span>
+                                            }
+                                        </td>
+                                        <td>
+                                            <span class="badge bg-primary-subtle text-primary">@ord.Status</span>
+                                        </td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+</div>

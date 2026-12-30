@@ -1,0 +1,325 @@
+@model List<ProjectMVC.Models.OrderViewModel>
+
+@{
+    ViewData["Title"] = "Manage Orders";
+    var currentFilter = ViewBag.CurrentStatusFilter as string;
+}
+
+<style>
+    .sidebar-admin {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        padding: 1.5rem;
+    }
+
+    .sidebar-admin-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        color: #4a5568;
+        font-weight: 500;
+        text-decoration: none;
+        transition: var(--transition);
+    }
+
+    .sidebar-admin-link:hover, .sidebar-admin-link.active {
+        background: var(--primary);
+        color: white;
+    }
+
+    .filter-pill {
+        border-radius: 20px;
+        font-size: 0.82rem;
+        font-weight: 600;
+        padding: 0.4rem 0.9rem;
+        text-decoration: none;
+        transition: all 0.2s ease;
+    }
+    .filter-pill.active {
+        background-color: var(--primary) !important;
+        color: white !important;
+        border-color: var(--primary) !important;
+    }
+
+    .order-table th {
+        font-weight: 600;
+        font-size: 0.82rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+</style>
+
+<div class="row g-4">
+    <!-- Admin Sidebar -->
+    <div class="col-lg-3">
+        <partial name="_AdminSidebar" model='"Orders"' />
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="col-lg-9">
+        <div class="d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3 mb-4">
+            <div>
+                <h2 class="fw-bold mb-1 text-dark"><i class="bi bi-cart-check me-2 text-primary"></i>Manage Orders</h2>
+                <p class="text-muted small mb-0">Track order lifecycle, verify payments, and manage fulfillment.</p>
+            </div>
+            
+            <div class="d-flex gap-2 align-items-center">
+                <a asp-action="ExportOrdersCsv" class="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1 px-3 py-1.5" style="border-radius: 10px; font-weight: 600;">
+                    <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
+                </a>
+                <input type="text" id="orderSearchInput" class="form-control form-control-sm" placeholder="Search Order ID, Customer..." style="border-radius: 10px; min-width: 220px;" />
+            </div>
+        </div>
+
+        <!-- Filter Status Tabs -->
+        <div class="d-flex flex-wrap gap-2 mb-4">
+            <a asp-action="Orders" class="btn btn-sm btn-outline-secondary filter-pill @(string.IsNullOrEmpty(currentFilter) ? "active" : "")">All Orders</a>
+            <a asp-action="Orders" asp-route-status="Pending" class="btn btn-sm btn-outline-warning filter-pill @(currentFilter == "Pending" ? "active" : "")">Pending</a>
+            <a asp-action="Orders" asp-route-status="Processing" class="btn btn-sm btn-outline-primary filter-pill @(currentFilter == "Processing" ? "active" : "")">Processing</a>
+            <a asp-action="Orders" asp-route-status="Shipped" class="btn btn-sm btn-outline-info filter-pill @(currentFilter == "Shipped" ? "active" : "")">Shipped</a>
+            <a asp-action="Orders" asp-route-status="Delivered" class="btn btn-sm btn-outline-success filter-pill @(currentFilter == "Delivered" ? "active" : "")">Delivered</a>
+            <a asp-action="Orders" asp-route-status="Cancelled" class="btn btn-sm btn-outline-danger filter-pill @(currentFilter == "Cancelled" ? "active" : "")">Cancelled</a>
+        </div>
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success alert-dismissible fade show rounded-3 mb-4" role="alert">
+                <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            @if (Model == null || Model.Count == 0)
+            {
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-inbox fs-1 d-block mb-3 text-secondary"></i>
+                    No orders found matching this filter.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle border-0 order-table" id="ordersTable">
+                        <thead>
+                            <tr class="text-muted border-bottom">
+                                <th scope="col" class="pb-3" style="width: 12%;">Order ID</th>
+                                <th scope="col" class="pb-3" style="width: 23%;">Customer</th>
+                                <th scope="col" class="pb-3 text-end" style="width: 14%;">Amount</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 16%;">Payment</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 13%;">Status</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 14%;">Advance Flow</th>
+                                <th scope="col" class="pb-3 text-end" style="width: 8%;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in Model)
+                            {
+                                var statusBadge = "bg-secondary";
+                                if (order.Status == "Pending") statusBadge = "bg-warning-subtle text-warning-emphasis border border-warning";
+                                else if (order.Status == "Processing") statusBadge = "bg-primary-subtle text-primary-emphasis border border-primary";
+                                else if (order.Status == "Shipped") statusBadge = "bg-info-subtle text-info-emphasis border border-info";
+                                else if (order.Status == "Delivered") statusBadge = "bg-success-subtle text-success-emphasis border border-success";
+                                else if (order.Status == "Cancelled") statusBadge = "bg-danger-subtle text-danger-emphasis border border-danger";
+
+                                var paymentBadge = "bg-secondary";
+                                if (order.PaymentStatus == "Unpaid") paymentBadge = "bg-danger-subtle text-danger border border-danger";
+                                else if (order.PaymentStatus == "Paid") paymentBadge = "bg-success-subtle text-success border border-success";
+                                else if (order.PaymentStatus == "Refunded") paymentBadge = "bg-warning-subtle text-warning border border-warning";
+
+                                bool isOnlineUnpaid = order.PaymentMethod != "COD" && order.PaymentStatus == "Unpaid";
+
+                                <tr class="border-bottom order-row" data-search="#@order.OrderId @order.UserFullName.ToLower() @order.UserEmail.ToLower()">
+                                    <td class="py-3.5">
+                                        <a asp-action="OrderDetails" asp-route-id="@order.OrderId" class="fw-bold text-primary text-decoration-none d-flex align-items-center gap-1">
+                                            #@order.OrderId
+                                            <i class="bi bi-arrow-up-right-square fs-xs text-muted"></i>
+                                        </a>
+                                        <small class="text-muted d-block" style="font-size: 0.72rem;">@order.OrderDate.ToString("dd MMM yyyy")</small>
+                                    </td>
+                                    <td class="py-3.5">
+                                        <span class="fw-bold text-dark d-block">@order.UserFullName</span>
+                                        <small class="text-muted d-block text-truncate" style="max-width: 180px;">@order.UserEmail</small>
+                                    </td>
+                                    <td class="py-3.5 text-end fw-extrabold text-dark">
+                                        ₹@order.TotalAmount.ToString("N2")
+                                    </td>
+                                    <td class="py-3.5 text-center">
+                                        <div class="dropdown d-inline-block">
+                                            <button class="btn btn-sm p-0 border-0 dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="Click to modify payment status">
+                                                <span class="badge @paymentBadge px-2 py-1 fs-xs">@order.PaymentStatus</span>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-center shadow-sm">
+                                                <li class="dropdown-header text-xs">Payment Action</li>
+                                                @if (order.PaymentStatus != "Paid")
+                                                {
+                                                    <li>
+                                                        <form asp-action="UpdateOrderPaymentStatus" method="post">
+                                                            <input type="hidden" name="orderId" value="@order.OrderId" />
+                                                            <input type="hidden" name="paymentStatus" value="Paid" />
+                                                            <button type="submit" class="dropdown-item small text-success"><i class="bi bi-check-circle me-1"></i> Mark as Paid</button>
+                                                        </form>
+                                                    </li>
+                                                }
+                                                @if (order.PaymentStatus != "Unpaid" && order.Status != "Delivered")
+                                                {
+                                                    <li>
+                                                        <form asp-action="UpdateOrderPaymentStatus" method="post">
+                                                            <input type="hidden" name="orderId" value="@order.OrderId" />
+                                                            <input type="hidden" name="paymentStatus" value="Unpaid" />
+                                                            <button type="submit" class="dropdown-item small text-danger"><i class="bi bi-x-circle me-1"></i> Mark as Unpaid</button>
+                                                        </form>
+                                                    </li>
+                                                }
+                                                @if (order.Status == "Cancelled" && order.PaymentStatus == "Paid")
+                                                {
+                                                    <li>
+                                                        <form asp-action="UpdateOrderPaymentStatus" method="post" onsubmit="return confirm('Confirm refund for cancelled Order #@order.OrderId?')">
+                                                            <input type="hidden" name="orderId" value="@order.OrderId" />
+                                                            <input type="hidden" name="paymentStatus" value="Refunded" />
+                                                            <button type="submit" class="dropdown-item small text-warning"><i class="bi bi-arrow-counterclockwise me-1"></i> Record Refund</button>
+                                                        </form>
+                                                    </li>
+                                                }
+                                                else if (order.Status == "Delivered")
+                                                {
+                                                    <li>
+                                                        <span class="dropdown-item small text-muted disabled" style="font-size: 0.72rem;">
+                                                            <i class="bi bi-shield-check me-1 text-success"></i> Delivered (Paid)
+                                                        </span>
+                                                    </li>
+                                                    <li>
+                                                        <a asp-action="Returns" class="dropdown-item small text-secondary" style="font-size: 0.72rem;">
+                                                            <i class="bi bi-arrow-counterclockwise me-1"></i> Refund via Returns
+                                                        </a>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </div>
+                                        <span class="badge bg-light text-dark border px-2 py-0.5 d-block mt-1 mx-auto" style="font-size: 0.68rem; font-weight: 600; width: fit-content;">@order.PaymentMethod</span>
+                                        @if (isOnlineUnpaid)
+                                        {
+                                            <span class="badge bg-warning-subtle text-danger border border-warning-subtle d-block mt-1 mx-auto" style="font-size: 0.65rem;" title="Customer has not completed payment on gateway yet">
+                                                ⚠️ Awaiting Pay
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="py-3.5 text-center">
+                                        <span class="badge @statusBadge px-2 py-1 fs-xs">@order.Status</span>
+                                    </td>
+                                    <td class="py-3.5 text-center">
+                                        @if (order.Status == "Pending")
+                                        {
+                                            <form asp-action="UpdateOrderStatus" method="post" class="d-flex align-items-center justify-content-center" onsubmit="return validateStatusChange(this, @order.OrderId, '@order.PaymentMethod', '@order.PaymentStatus')">
+                                                <input type="hidden" name="orderId" value="@order.OrderId" />
+                                                <select name="status" class="form-select form-select-sm" style="border-radius: 8px; width: 130px; font-size: 0.8rem;" onchange="handleStatusSelect(this)">
+                                                    <option value="">Move To...</option>
+                                                    <option value="Processing">→ Processing</option>
+                                                    <option value="Cancelled">✖ Cancel</option>
+                                                </select>
+                                            </form>
+                                        }
+                                        else if (order.Status == "Processing")
+                                        {
+                                            <form asp-action="UpdateOrderStatus" method="post" class="d-flex align-items-center justify-content-center" onsubmit="return validateStatusChange(this, @order.OrderId, '@order.PaymentMethod', '@order.PaymentStatus')">
+                                                <input type="hidden" name="orderId" value="@order.OrderId" />
+                                                <select name="status" class="form-select form-select-sm" style="border-radius: 8px; width: 130px; font-size: 0.8rem;" onchange="handleStatusSelect(this)">
+                                                    <option value="">Move To...</option>
+                                                    <option value="Shipped">→ Shipped</option>
+                                                    <option value="Cancelled">✖ Cancel</option>
+                                                </select>
+                                            </form>
+                                        }
+                                        else if (order.Status == "Shipped")
+                                        {
+                                            <form asp-action="UpdateOrderStatus" method="post" class="d-flex align-items-center justify-content-center" onsubmit="return validateStatusChange(this, @order.OrderId, '@order.PaymentMethod', '@order.PaymentStatus')">
+                                                <input type="hidden" name="orderId" value="@order.OrderId" />
+                                                <select name="status" class="form-select form-select-sm" style="border-radius: 8px; width: 130px; font-size: 0.8rem;" onchange="handleStatusSelect(this)">
+                                                    <option value="">Move To...</option>
+                                                    <option value="Delivered">✓ Delivered</option>
+                                                    <option value="Cancelled">✖ Cancel</option>
+                                                </select>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-light text-muted border px-2 py-1" style="font-size: 0.72rem;">
+                                                <i class="bi bi-lock-fill me-1"></i>Final State
+                                            </span>
+                                        }
+                                    </td>
+                                    <td class="py-3.5 text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            <a asp-action="DownloadInvoice" asp-route-id="@order.OrderId" class="btn btn-sm btn-outline-danger px-2 py-1" style="border-radius: 8px; font-size: 0.78rem;" title="Download PDF Invoice">
+                                                <i class="bi bi-file-earmark-pdf"></i>
+                                            </a>
+                                            <a asp-action="OrderDetails" asp-route-id="@order.OrderId" class="btn btn-sm btn-outline-primary px-2.5 py-1" style="border-radius: 8px; font-size: 0.78rem;" title="View items & shipping details">
+                                                <i class="bi bi-eye me-1"></i>Details
+                                            </a>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<script>
+    // Live Search Filter
+    document.getElementById('orderSearchInput')?.addEventListener('keyup', function () {
+        const query = this.value.toLowerCase().trim();
+        const rows = document.querySelectorAll('.order-row');
+        rows.forEach(row => {
+            const searchData = row.getAttribute('data-search') || '';
+            if (searchData.includes(query)) {
+                row.style.display = '';
+            } else {
+                row.style.display = 'none';
+            }
+        });
+    });
+
+    function handleStatusSelect(selectElem) {
+        if (!selectElem.value) return;
+        selectElem.form.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+
+    function validateStatusChange(form, orderId, paymentMethod, paymentStatus) {
+        const select = form.querySelector('select[name="status"]');
+        const targetStatus = select.value;
+        if (!targetStatus) return false;
+
+        // Confirmation on Cancel
+        if (targetStatus === 'Cancelled') {
+            if (!confirm(`Are you sure you want to CANCEL Order #${orderId}?\nProduct stock will be restored back to inventory.`)) {
+                select.value = '';
+                return false;
+            }
+        }
+
+        // Online Unpaid Guard
+        if (targetStatus === 'Shipped' && paymentMethod !== 'COD' && paymentStatus === 'Unpaid') {
+            alert(`Cannot ship Order #${orderId}!\nThis order was placed with ${paymentMethod} and is still UNPAID. Payment must be captured before shipping.`);
+            select.value = '';
+            return false;
+        }
+
+        form.submit();
+        return true;
+    }
+</script>

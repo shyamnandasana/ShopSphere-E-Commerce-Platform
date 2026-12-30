@@ -1,0 +1,79 @@
+@model List<ProjectMVC.Models.OrderViewModel>
+
+@{
+    ViewData["Title"] = "My Orders";
+}
+
+<h2 class="fw-bold mb-4 text-dark"><i class="bi bi-box-seam me-2 text-primary"></i>My Order History</h2>
+
+@if (Model == null || Model.Count == 0)
+{
+    <div class="card border-0 shadow-sm text-center py-5" style="border-radius: 20px;">
+        <div class="card-body">
+            <i class="bi bi-journal-x fs-1 text-muted d-block mb-3"></i>
+            <h3>No orders found</h3>
+            <p class="text-muted mb-4">You haven't placed any orders yet.</p>
+            <a asp-controller="Home" asp-action="Index" class="btn btn-custom-primary btn-lg">Browse Products</a>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+        <div class="table-responsive">
+            <table class="table align-middle border-0">
+                <thead>
+                    <tr class="text-muted border-bottom">
+                        <th scope="col" class="pb-3" style="width: 15%;">Order ID</th>
+                        <th scope="col" class="pb-3" style="width: 20%;">Date Placed</th>
+                        <th scope="col" class="pb-3 text-end" style="width: 15%;">Amount</th>
+                        <th scope="col" class="pb-3 text-center" style="width: 15%;">Payment</th>
+                        <th scope="col" class="pb-3 text-center" style="width: 15%;">Status</th>
+                        <th scope="col" class="pb-3 text-center" style="width: 20%;">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var order in Model)
+                    {
+                        var statusBadge = "bg-secondary";
+                        if (order.Status == "Pending") statusBadge = "bg-warning-subtle text-warning-emphasis border border-warning";
+                        else if (order.Status == "Processing") statusBadge = "bg-primary-subtle text-primary-emphasis border border-primary";
+                        else if (order.Status == "Shipped") statusBadge = "bg-info-subtle text-info-emphasis border border-info";
+                        else if (order.Status == "Delivered") statusBadge = "bg-success-subtle text-success-emphasis border border-success";
+                        else if (order.Status == "Cancelled") statusBadge = "bg-danger-subtle text-danger-emphasis border border-danger";
+
+                        var paymentBadge = "bg-secondary";
+                        if (order.PaymentStatus == "Unpaid") paymentBadge = "bg-danger-subtle text-danger border border-danger";
+                        else if (order.PaymentStatus == "Paid") paymentBadge = "bg-success-subtle text-success border border-success";
+                        else if (order.PaymentStatus == "Refunded") paymentBadge = "bg-warning-subtle text-warning border border-warning";
+
+                        <tr class="border-bottom">
+                            <td class="py-3.5 fw-bold text-primary">#@order.OrderId</td>
+                            <td class="py-3.5">@order.OrderDate.ToLocalTime().ToString("g")</td>
+                            <td class="py-3.5 text-end fw-extrabold text-dark">₹@order.TotalAmount.ToString("N2")</td>
+                            <td class="py-3.5 text-center">
+                                <span class="badge @paymentBadge px-2.5 py-1.5 fs-xs fw-semibold" style="border-radius: 6px;">@order.PaymentStatus</span>
+                            </td>
+                            <td class="py-3.5 text-center">
+                                <span class="badge @statusBadge px-2.5 py-1.5 fs-xs fw-semibold" style="border-radius: 6px;">@order.Status</span>
+                            </td>
+                            <td class="py-3.5 text-center">
+                                <div class="d-flex align-items-center justify-content-center gap-1.5">
+                                    <a asp-action="DownloadInvoice" asp-route-id="@order.OrderId" class="btn btn-sm btn-outline-danger px-2.5" style="border-radius: 8px; font-weight: 500;" title="Download PDF Invoice">
+                                        <i class="bi bi-file-earmark-pdf"></i>
+                                    </a>
+                                    <a asp-action="Details" asp-route-id="@order.OrderId" class="btn btn-sm btn-light border px-3" style="border-radius: 8px; font-weight: 500;">Details</a>
+                                    
+                                    @if (order.PaymentStatus == "Unpaid" && order.PaymentMethod != "COD" && order.Status != "Cancelled")
+                                    {
+                                        <a asp-controller="Payment" asp-action="Pay" asp-route-orderId="@order.OrderId" class="btn btn-sm btn-custom-primary px-3" style="border-radius: 8px; font-weight: 500;">Pay Now</a>
+                                    }
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}

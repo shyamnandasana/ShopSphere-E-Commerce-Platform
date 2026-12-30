@@ -1,0 +1,205 @@
+@model ProjectMVC.Models.AddressCreateViewModel
+@{
+    ViewData["Title"] = "Edit Delivery Address";
+}
+
+<!-- Leaflet CSS -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-9">
+            <nav aria-label="breadcrumb" class="mb-3">
+                <ol class="breadcrumb">
+                    <li class="breadcrumb-item"><a asp-action="Index">My Addresses</a></li>
+                    <li class="breadcrumb-item active" aria-current="page">Edit Address</li>
+                </ol>
+            </nav>
+
+            <div class="card shadow-sm border-0 rounded-4 overflow-hidden">
+                <div class="card-header bg-gradient bg-primary text-white p-4">
+                    <h4 class="mb-1 fw-bold"><i class="bi bi-pencil-square me-2"></i>Update Address & Pin Location</h4>
+                    <p class="mb-0 small text-white-50">Drag the marker or search a new area to update coordinates.</p>
+                </div>
+                <div class="card-body p-4">
+
+                    <!-- Search Box -->
+                    <div class="mb-3">
+                        <label class="form-label fw-bold"><i class="bi bi-search me-1"></i>Search Area / Apartment / Landmark</label>
+                        <div class="input-group input-group-lg shadow-sm">
+                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+                            <input id="pac-input" class="form-control border-start-0" type="text" placeholder="Search new address or landmark..." autocomplete="off" />
+                            <button class="btn btn-outline-secondary px-3" type="button" id="btnSearchPlace"><i class="bi bi-arrow-right"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Map Container -->
+                    <div class="position-relative mb-3">
+                        <div id="map" style="height: 380px; width: 100%; border-radius: 12px; z-index: 1;" class="border shadow-sm"></div>
+                        <div class="position-absolute bottom-0 start-0 m-3 bg-white px-3 py-1 rounded-pill shadow-sm small text-muted" style="z-index: 500;">
+                            <i class="bi bi-arrows-move me-1"></i>Drag marker to update location
+                        </div>
+                    </div>
+
+                    <form asp-action="Edit" method="post" id="addressForm">
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" asp-for="AddressId" />
+                        <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3" role="alert"></div>
+
+                        <input type="hidden" asp-for="Latitude" id="Latitude" />
+                        <input type="hidden" asp-for="Longitude" id="Longitude" />
+
+                        <div class="mb-3">
+                            <label asp-for="FullAddress" class="form-label fw-bold">Detected Full Address *</label>
+                            <textarea asp-for="FullAddress" id="FullAddress" class="form-control" rows="2" required></textarea>
+                            <span asp-validation-for="FullAddress" class="text-danger small"></span>
+                        </div>
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="FullName" class="form-label fw-semibold">Recipient Full Name</label>
+                                <input asp-for="FullName" class="form-control" />
+                                <span asp-validation-for="FullName" class="text-danger small"></span>
+                            </div>
+                            <div class="col-md-6">
+                                <label asp-for="PhoneNumber" class="form-label fw-semibold">Contact Phone Number</label>
+                                <input asp-for="PhoneNumber" class="form-control" />
+                                <span asp-validation-for="PhoneNumber" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="Landmark" class="form-label fw-semibold">Landmark / Flat / Building No.</label>
+                                <input asp-for="Landmark" id="Landmark" class="form-control" />
+                                <span asp-validation-for="Landmark" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="City" class="form-label fw-semibold">City *</label>
+                                <input asp-for="City" id="City" class="form-control" required />
+                                <span asp-validation-for="City" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="State" class="form-label fw-semibold">State *</label>
+                                <input asp-for="State" id="State" class="form-control" required />
+                                <span asp-validation-for="State" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="PostalCode" class="form-label fw-semibold">PIN / Postal Code *</label>
+                                <input asp-for="PostalCode" id="PostalCode" class="form-control" required />
+                                <span asp-validation-for="PostalCode" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="form-check mt-3 mb-4">
+                            <input class="form-check-input" type="checkbox" asp-for="IsDefault" id="IsDefault">
+                            <label class="form-check-label fw-semibold" for="IsDefault">Set as my default delivery address</label>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary btn-lg px-5 shadow-sm">
+                                <i class="bi bi-save me-2"></i>Update Address
+                            </button>
+                            <a asp-action="Index" class="btn btn-outline-secondary btn-lg px-4">Cancel</a>
+                        </div>
+                    </form>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <script>
+        let lMap, lMarker;
+        const initialLat = parseFloat("@Model.Latitude") || 28.6139;
+        const initialLng = parseFloat("@Model.Longitude") || 77.2090;
+
+        function setCoords(lat, lng) {
+            document.getElementById("Latitude").value = parseFloat(lat).toFixed(8);
+            document.getElementById("Longitude").value = parseFloat(lng).toFixed(8);
+        }
+
+        function reverseGeocodeOSM(lat, lng) {
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&addressdetails=1&accept-language=en`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data) {
+                        document.getElementById("FullAddress").value = data.display_name || "";
+                        const addr = data.address || {};
+                        const city = addr.city || addr.town || addr.village || addr.suburb || "";
+                        const state = addr.state || "";
+                        const postcode = addr.postcode || "";
+
+                        if (city) document.getElementById("City").value = city;
+                        if (state) document.getElementById("State").value = state;
+                        if (postcode) document.getElementById("PostalCode").value = postcode;
+                    }
+                })
+                .catch(err => console.log("Nominatim reverse geocode notice:", err));
+        }
+
+        function searchPlaceOSM(query) {
+            if (!query) return;
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(query)}&limit=1&addressdetails=1&accept-language=en`)
+                .then(res => res.json())
+                .then(results => {
+                    if (results && results.length > 0) {
+                        const r = results[0];
+                        const lat = parseFloat(r.lat);
+                        const lon = parseFloat(r.lon);
+                        lMap.setView([lat, lon], 16);
+                        lMarker.setLatLng([lat, lon]);
+                        setCoords(lat, lon);
+                        document.getElementById("FullAddress").value = r.display_name || "";
+                        const addr = r.address || {};
+                        if (addr.city || addr.town) document.getElementById("City").value = addr.city || addr.town;
+                        if (addr.state) document.getElementById("State").value = addr.state;
+                        if (addr.postcode) document.getElementById("PostalCode").value = addr.postcode;
+                    } else {
+                        alert("Location not found.");
+                    }
+                });
+        }
+
+        function initInteractiveMap() {
+            lMap = L.map('map').setView([initialLat, initialLng], 15);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '© OpenStreetMap contributors'
+            }).addTo(lMap);
+
+            lMarker = L.marker([initialLat, initialLng], { draggable: true }).addTo(lMap);
+            setCoords(initialLat, initialLng);
+
+            lMarker.on('dragend', function (e) {
+                const pos = lMarker.getLatLng();
+                setCoords(pos.lat, pos.lng);
+                reverseGeocodeOSM(pos.lat, pos.lng);
+            });
+
+            lMap.on('click', function (e) {
+                lMarker.setLatLng(e.latlng);
+                setCoords(e.latlng.lat, e.latlng.lng);
+                reverseGeocodeOSM(e.latlng.lat, e.latlng.lng);
+            });
+
+            const searchInput = document.getElementById("pac-input");
+            document.getElementById("btnSearchPlace").addEventListener("click", () => searchPlaceOSM(searchInput.value.trim()));
+            searchInput.addEventListener("keypress", (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    searchPlaceOSM(searchInput.value.trim());
+                }
+            });
+        }
+
+        document.addEventListener("DOMContentLoaded", initInteractiveMap);
+    </script>
+}

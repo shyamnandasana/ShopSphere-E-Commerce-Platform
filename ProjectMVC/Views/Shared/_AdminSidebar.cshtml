@@ -1,0 +1,44 @@
+@model string
+@{
+    var current = Model ?? ViewContext.RouteData.Values["action"]?.ToString() ?? "";
+}
+
+<style>
+    .sidebar-admin {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        padding: 1.5rem;
+    }
+
+    .sidebar-admin-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        color: #4a5568;
+        font-weight: 500;
+        text-decoration: none;
+        transition: var(--transition);
+    }
+
+    .sidebar-admin-link:hover, .sidebar-admin-link.active {
+        background: var(--primary);
+        color: white;
+    }
+</style>
+
+<div class="sidebar-admin">
+    <h5 class="fw-bold mb-3 text-dark border-bottom pb-2">Control Panel</h5>
+    <div class="d-flex flex-column gap-2">
+        <a asp-controller="Admin" asp-action="Dashboard" class="sidebar-admin-link @(current == "Dashboard" ? "active" : "")"><i class="bi bi-speedometer2"></i> Dashboard</a>
+        <a asp-controller="Admin" asp-action="Products" class="sidebar-admin-link @(current == "Products" || current == "CreateProduct" || current == "EditProduct" ? "active" : "")"><i class="bi bi-box"></i> Manage Products</a>
+        <a asp-controller="Admin" asp-action="Categories" class="sidebar-admin-link @(current == "Categories" || current == "CreateCategory" || current == "EditCategory" ? "active" : "")"><i class="bi bi-grid-3x3-gap"></i> Manage Categories</a>
+        <a asp-controller="Admin" asp-action="Orders" class="sidebar-admin-link @(current == "Orders" || current == "OrderDetails" ? "active" : "")"><i class="bi bi-cart-check"></i> Manage Orders</a>
+        <a asp-controller="Admin" asp-action="Customers" class="sidebar-admin-link @(current == "Customers" || current == "CustomerDetails" ? "active" : "")"><i class="bi bi-people"></i> Manage Customers</a>
+        <a asp-controller="Admin" asp-action="Reviews" class="sidebar-admin-link @(current == "Reviews" ? "active" : "")"><i class="bi bi-star"></i> Manage Reviews</a>
+        <a asp-controller="Admin" asp-action="Coupons" class="sidebar-admin-link @(current == "Coupons" || current == "CreateCoupon" || current == "EditCoupon" ? "active" : "")"><i class="bi bi-tag"></i> Manage Coupons</a>
+        <a asp-controller="Admin" asp-action="Returns" class="sidebar-admin-link @(current == "Returns" ? "active" : "")"><i class="bi bi-arrow-counterclockwise"></i> Manage Returns</a>
+    </div>
+</div>

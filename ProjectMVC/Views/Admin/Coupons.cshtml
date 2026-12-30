@@ -1,0 +1,163 @@
+@model List<ProjectMVC.Models.CouponViewModel>
+
+@{
+    ViewData["Title"] = "Manage Coupons";
+}
+
+<style>
+    .sidebar-admin {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        padding: 1.5rem;
+    }
+
+    .sidebar-admin-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        color: #4a5568;
+        font-weight: 500;
+        text-decoration: none;
+        transition: var(--transition);
+    }
+
+    .sidebar-admin-link:hover, .sidebar-admin-link.active {
+        background: var(--primary);
+        color: white;
+    }
+</style>
+
+<div class="row g-4">
+    <!-- Admin Sidebar -->
+    <div class="col-lg-3">
+        <partial name="_AdminSidebar" model='"Coupons"' />
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="col-lg-9">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h2 class="fw-bold mb-0 text-dark"><i class="bi bi-tag me-2 text-primary"></i>Manage Coupons</h2>
+            <a asp-action="CreateCoupon" class="btn btn-primary rounded-pill px-4"><i class="bi bi-plus-circle me-1"></i> Add Coupon</a>
+        </div>
+
+        @if (TempData["SuccessMessage"] != null)
+        {
+            <div class="alert alert-success border-0 shadow-sm rounded-4 mb-4">
+                <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+            </div>
+        }
+        @if (TempData["WarningMessage"] != null)
+        {
+            <div class="alert alert-warning border-0 shadow-sm rounded-4 mb-4">
+                <i class="bi bi-info-circle-fill me-2"></i>@TempData["WarningMessage"]
+            </div>
+        }
+        @if (TempData["ErrorMessage"] != null)
+        {
+            <div class="alert alert-danger border-0 shadow-sm rounded-4 mb-4">
+                <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+            </div>
+        }
+
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            @if (Model == null || Model.Count == 0)
+            {
+                <div class="text-center py-5 text-muted">
+                    <i class="bi bi-tags fs-1 d-block mb-3"></i>
+                    No coupon codes configured yet.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle border-0">
+                        <thead>
+                            <tr class="text-muted border-bottom">
+                                <th scope="col" class="pb-3" style="width: 18%;">Code</th>
+                                <th scope="col" class="pb-3" style="width: 28%;">Description</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 14%;">Discount</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 12%;">Usage</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 10%;">Status</th>
+                                <th scope="col" class="pb-3 text-center" style="width: 18%;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var coupon in Model)
+                            {
+                                <tr class="border-bottom">
+                                    <td class="py-3.5"><strong class="text-primary text-uppercase">@coupon.Code</strong></td>
+                                    <td class="py-3.5">
+                                        <span class="text-dark d-block">@coupon.Description</span>
+                                        <small class="text-muted">Expires: @coupon.ExpiryDate.ToString("d") | Min: ₹@coupon.MinOrderAmount.ToString("N0")</small>
+                                    </td>
+                                    <td class="py-3.5 text-center">
+                                        @if (coupon.DiscountType == "Percentage")
+                                        {
+                                            <span class="fw-bold">@coupon.DiscountValue.ToString("G29")% Off</span>
+                                        }
+                                        else if (coupon.DiscountType == "FreeShipping")
+                                        {
+                                            <span class="fw-bold text-success">Free Delivery</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="fw-bold">₹@coupon.DiscountValue.ToString("N0") Off</span>
+                                        }
+                                    </td>
+                                    <td class="py-3.5 text-center">
+                                        <span class="text-muted">@coupon.UsedCount / @coupon.UsageLimit</span>
+                                    </td>
+                                    <td class="py-3.5 text-center">
+                                        @if (coupon.IsActive && coupon.ExpiryDate >= DateTime.UtcNow)
+                                        {
+                                            <span class="badge bg-success-subtle text-success px-2 py-1" style="border-radius: 6px;">Active</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger-subtle text-danger px-2 py-1" style="border-radius: 6px;">Inactive</span>
+                                        }
+                                    </td>
+                                    <td class="py-3.5 text-center">
+                                        <div class="d-flex justify-content-center align-items-center gap-1">
+                                            <a asp-action="EditCoupon" asp-route-id="@coupon.CouponId" class="btn btn-sm btn-light border rounded-pill px-2 py-1" style="font-size: 11px;" title="Edit coupon details">
+                                                <i class="bi bi-pencil me-1 text-primary"></i>Edit
+                                            </a>
+                                            @if (coupon.IsActive && coupon.ExpiryDate >= DateTime.UtcNow)
+                                            {
+                                                @if (coupon.IsOfferSent)
+                                                {
+                                                    <form asp-action="NotifyCoupon" asp-route-id="@coupon.CouponId" method="post" title="Offer already sent for this coupon" onsubmit="return confirm('Offer already given for coupon @coupon.Code until @coupon.ExpiryDate.ToString("d"). Attempt to re-notify?')">
+                                                        <button type="submit" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1" style="font-size: 11px;">
+                                                            <i class="bi bi-bell-check-fill me-1 text-success"></i>Notified
+                                                        </button>
+                                                    </form>
+                                                }
+                                                else
+                                                {
+                                                    <form asp-action="NotifyCoupon" asp-route-id="@coupon.CouponId" method="post" title="Broadcast notification to all customers" onsubmit="return confirm('Broadcast notification for coupon @coupon.Code to all customers?')">
+                                                        <button type="submit" class="btn btn-sm btn-primary rounded-pill px-2 py-1" style="font-size: 11px;">
+                                                            <i class="bi bi-bell-fill me-1"></i>Notify
+                                                        </button>
+                                                    </form>
+                                                }
+                                            }
+                                            @if (coupon.IsActive)
+                                            {
+                                                <form asp-action="DeleteCoupon" asp-route-id="@coupon.CouponId" method="post" onsubmit="return confirm('Are you sure you want to deactivate this coupon?')">
+                                                    <button type="submit" class="btn btn-sm btn-outline-danger rounded-pill px-2 py-1" style="font-size: 11px;">Deactivate</button>
+                                                </form>
+                                            }
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>

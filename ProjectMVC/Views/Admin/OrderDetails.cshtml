@@ -1,0 +1,447 @@
+@model ProjectMVC.Models.OrderViewModel
+
+@{
+    ViewData["Title"] = $"Admin - Order #{Model.OrderId}";
+    var returnUrl = Url.Action("OrderDetails", "Admin", new { id = Model.OrderId });
+
+    var statusBadge = "bg-secondary";
+    if (Model.Status == "Pending") statusBadge = "bg-warning-subtle text-warning-emphasis border border-warning";
+    else if (Model.Status == "Processing") statusBadge = "bg-primary-subtle text-primary-emphasis border border-primary";
+    else if (Model.Status == "Shipped") statusBadge = "bg-info-subtle text-info-emphasis border border-info";
+    else if (Model.Status == "Delivered") statusBadge = "bg-success-subtle text-success-emphasis border border-success";
+    else if (Model.Status == "Cancelled") statusBadge = "bg-danger-subtle text-danger-emphasis border border-danger";
+
+    var paymentBadge = "bg-secondary";
+    if (Model.PaymentStatus == "Unpaid") paymentBadge = "bg-danger-subtle text-danger border border-danger";
+    else if (Model.PaymentStatus == "Paid") paymentBadge = "bg-success-subtle text-success border border-success";
+    else if (Model.PaymentStatus == "Refunded") paymentBadge = "bg-warning-subtle text-warning border border-warning";
+
+    bool isOnlineUnpaid = Model.PaymentMethod != "COD" && Model.PaymentStatus == "Unpaid";
+
+    int currentStep = 1;
+    if (Model.Status == "Processing") currentStep = 2;
+    else if (Model.Status == "Shipped") currentStep = 3;
+    else if (Model.Status == "Delivered") currentStep = 4;
+}
+
+<style>
+    .admin-details-card {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        border: 1px solid #edf2f7;
+        padding: 1.5rem;
+    }
+
+    .step-tracker-admin {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 1.5rem 0;
+        position: relative;
+    }
+
+    .step-tracker-admin::before {
+        content: '';
+        position: absolute;
+        top: 22px;
+        left: 30px;
+        right: 30px;
+        height: 4px;
+        background: #e2e8f0;
+        z-index: 1;
+    }
+
+    .tracker-node {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        position: relative;
+        z-index: 2;
+        background: white;
+        padding: 0 8px;
+    }
+
+    .node-circle {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: #f8fafc;
+        border: 3px solid #cbd5e1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 700;
+        color: #64748b;
+        margin-bottom: 0.5rem;
+        transition: all 0.3s ease;
+    }
+
+    .tracker-node.active .node-circle {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: white;
+        box-shadow: 0 0 12px rgba(92, 107, 192, 0.35);
+    }
+
+    .tracker-node.completed .node-circle {
+        border-color: #10b981;
+        background: #10b981;
+        color: white;
+    }
+</style>
+
+<div class="container-fluid py-2">
+    <!-- Header Navigation -->
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <div class="d-flex align-items-center gap-3">
+            <a asp-action="Orders" class="btn btn-light border px-3 py-2" style="border-radius: 10px;">
+                <i class="bi bi-arrow-left me-1"></i> Back to Orders
+            </a>
+            <div>
+                <h3 class="fw-bold mb-0 text-dark">Order #@Model.OrderId</h3>
+                <small class="text-muted">Placed on @Model.OrderDate.ToString("f")</small>
+            </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+            <a asp-action="DownloadInvoice" asp-route-id="@Model.OrderId" class="btn btn-danger px-3 py-2 d-inline-flex align-items-center gap-2 shadow-sm" style="border-radius: 10px; font-weight: 600;">
+                <i class="bi bi-file-earmark-pdf-fill"></i> Download PDF Invoice
+            </a>
+            <button onclick="window.print()" class="btn btn-outline-secondary px-3 py-2" style="border-radius: 10px;">
+                <i class="bi bi-printer me-1"></i> Print Slip
+            </button>
+        </div>
+    </div>
+
+    @if (TempData["SuccessMessage"] != null)
+    {
+        <div class="alert alert-success alert-dismissible fade show rounded-3 mb-4" role="alert">
+            <i class="bi bi-check-circle-fill me-2"></i>@TempData["SuccessMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    @if (TempData["ErrorMessage"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show rounded-3 mb-4" role="alert">
+            <i class="bi bi-exclamation-triangle-fill me-2"></i>@TempData["ErrorMessage"]
+            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+        </div>
+    }
+
+    <!-- Status & Tracking Card -->
+    <div class="admin-details-card mb-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pb-3 border-bottom">
+            <div class="d-flex align-items-center gap-3">
+                <span class="fs-6 fw-bold text-muted">Order Status:</span>
+                <span class="badge @statusBadge px-3 py-2 fs-6">@Model.Status</span>
+                
+                <span class="fs-6 fw-bold text-muted ms-3">Payment:</span>
+                <span class="badge @paymentBadge px-3 py-2 fs-6">@Model.PaymentStatus</span>
+                <span class="badge bg-light text-dark border px-2.5 py-1.5 fw-bold">@Model.PaymentMethod</span>
+            </div>
+
+            @if (isOnlineUnpaid)
+            {
+                <div class="alert alert-warning py-1.5 px-3 mb-0 small rounded-3 border-warning">
+                    <i class="bi bi-exclamation-circle-fill me-1"></i>
+                    <strong>Payment Pending:</strong> Customer selected @Model.PaymentMethod but has not completed payment.
+                </div>
+            }
+        </div>
+
+        @if (Model.Status == "Cancelled")
+        {
+            <div class="alert alert-danger my-3 py-3 rounded-3 d-flex align-items-center gap-3">
+                <i class="bi bi-x-octagon-fill fs-2"></i>
+                <div>
+                    <h6 class="fw-bold mb-1">This order has been CANCELLED</h6>
+                    <small>Items have been returned to warehouse inventory. No further fulfillment actions permitted.</small>
+                </div>
+            </div>
+        }
+        else
+        {
+            <!-- Visual Progress Tracker -->
+            <div class="step-tracker-admin px-md-5">
+                <div class="tracker-node @(currentStep >= 1 ? (currentStep > 1 ? "completed" : "active") : "")">
+                    <div class="node-circle">
+                        @if (currentStep > 1) { <i class="bi bi-check-lg"></i> } else { <span>1</span> }
+                    </div>
+                    <span class="fw-bold small text-dark">Placed</span>
+                    <small class="text-muted" style="font-size: 0.72rem;">Pending</small>
+                </div>
+
+                <div class="tracker-node @(currentStep >= 2 ? (currentStep > 2 ? "completed" : "active") : "")">
+                    <div class="node-circle">
+                        @if (currentStep > 2) { <i class="bi bi-check-lg"></i> } else { <span>2</span> }
+                    </div>
+                    <span class="fw-bold small text-dark">Processing</span>
+                    <small class="text-muted" style="font-size: 0.72rem;">Packed</small>
+                </div>
+
+                <div class="tracker-node @(currentStep >= 3 ? (currentStep > 3 ? "completed" : "active") : "")">
+                    <div class="node-circle">
+                        @if (currentStep > 3) { <i class="bi bi-check-lg"></i> } else { <span>3</span> }
+                    </div>
+                    <span class="fw-bold small text-dark">Shipped</span>
+                    <small class="text-muted" style="font-size: 0.72rem;">Dispatched</small>
+                </div>
+
+                <div class="tracker-node @(currentStep == 4 ? "completed" : "")">
+                    <div class="node-circle">
+                        @if (currentStep == 4) { <i class="bi bi-check-lg"></i> } else { <span>4</span> }
+                    </div>
+                    <span class="fw-bold small text-dark">Delivered</span>
+                    <small class="text-muted" style="font-size: 0.72rem;">Completed</small>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="row g-4">
+        <!-- Left: Items Ordered -->
+        <div class="col-lg-8">
+            <div class="admin-details-card mb-4">
+                <h5 class="fw-bold mb-3 text-dark border-bottom pb-2">
+                    <i class="bi bi-box-seam me-2 text-primary"></i>Items Ordered (@(Model.OrderItems?.Count ?? 0))
+                </h5>
+
+                <div class="table-responsive">
+                    <table class="table align-middle border-0">
+                        <thead class="text-muted border-bottom">
+                            <tr>
+                                <th style="width: 55%;">Product</th>
+                                <th style="width: 15%;" class="text-center">Price</th>
+                                <th style="width: 15%;" class="text-center">Quantity</th>
+                                <th style="width: 15%;" class="text-end">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (Model.OrderItems != null && Model.OrderItems.Count > 0)
+                            {
+                                foreach (var item in Model.OrderItems)
+                                {
+                                    <tr class="border-bottom">
+                                        <td class="py-3">
+                                            <div class="d-flex align-items-center gap-3">
+                                                <img src="@(string.IsNullOrEmpty(item.ProductImageUrl) ? "https://placehold.co/80x80" : item.ProductImageUrl)" 
+                                                     alt="@item.ProductName" class="rounded border" style="width: 60px; height: 60px; object-fit: cover;" />
+                                                <div>
+                                                    <span class="fw-bold text-dark d-block">@item.ProductName</span>
+                                                    <small class="text-muted">Product ID: #@item.ProductId</small>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td class="py-3 text-center text-muted">₹@item.UnitPrice.ToString("N2")</td>
+                                        <td class="py-3 text-center fw-bold text-dark">× @item.Quantity</td>
+                                        <td class="py-3 text-end fw-extrabold text-dark">₹@item.Subtotal.ToString("N2")</td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="4" class="text-center py-4 text-muted">No items recorded for this order.</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Financial Summary -->
+                <div class="row justify-content-end mt-3">
+                    <div class="col-md-5">
+                        <div class="bg-light p-3 rounded-3">
+                            <div class="d-flex justify-content-between mb-2 small text-muted">
+                                <span>Items Subtotal:</span>
+                                <span>₹@(Model.OrderItems?.Sum(i => i.Subtotal).ToString("N2") ?? "0.00")</span>
+                            </div>
+                            <div class="d-flex justify-content-between mb-2 small text-muted">
+                                <span>Shipping:</span>
+                                <span class="text-success fw-bold">FREE</span>
+                            </div>
+                            <div class="d-flex justify-content-between pt-2 border-top fw-bold text-dark fs-5">
+                                <span>Total Paid/Due:</span>
+                                <span class="text-primary">₹@Model.TotalAmount.ToString("N2")</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right: Customer, Shipping & Administrative Controls -->
+        <div class="col-lg-4">
+            <!-- Customer Information Card -->
+            <div class="admin-details-card mb-4">
+                <h5 class="fw-bold mb-3 text-dark border-bottom pb-2">
+                    <i class="bi bi-person-circle me-2 text-primary"></i>Customer Details
+                </h5>
+                <p class="mb-1 fw-bold text-dark">@Model.UserFullName</p>
+                <p class="mb-2 text-muted small"><i class="bi bi-envelope me-1"></i>@Model.UserEmail</p>
+
+                <h6 class="fw-bold text-dark mt-3 mb-1"><i class="bi bi-geo-alt me-1 text-danger"></i>Shipping Address</h6>
+                <div class="p-2.5 bg-light rounded-3 text-secondary small" style="white-space: pre-line;">
+                    @(string.IsNullOrEmpty(Model.ShippingAddress) ? "No shipping address specified." : Model.ShippingAddress)
+                </div>
+
+                @if (!string.IsNullOrEmpty(Model.Notes))
+                {
+                    <h6 class="fw-bold text-dark mt-3 mb-1"><i class="bi bi-chat-left-text me-1 text-secondary"></i>Customer Notes</h6>
+                    <div class="p-2 bg-warning-subtle text-warning-emphasis rounded-3 small">
+                        @Model.Notes
+                    </div>
+                }
+            </div>
+
+            <!-- Admin Fulfillment Control Card -->
+            <div class="admin-details-card">
+                <h5 class="fw-bold mb-3 text-dark border-bottom pb-2">
+                    <i class="bi bi-sliders me-2 text-primary"></i>Order Management
+                </h5>
+
+                @if (Model.Status != "Cancelled" && Model.Status != "Delivered")
+                {
+                    <div class="mb-4">
+                        <label class="form-label fw-bold small text-muted mb-1">Advance Order Status</label>
+                        <form asp-action="UpdateOrderStatus" method="post" id="adminStatusForm">
+                            <input type="hidden" name="orderId" value="@Model.OrderId" />
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                            @if (Model.Status == "Pending")
+                            {
+                                <div class="d-grid gap-2">
+                                    <button type="submit" name="status" value="Processing" class="btn btn-primary btn-sm py-2">
+                                        <i class="bi bi-check2-circle me-1"></i> Accept & Move to Processing
+                                    </button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-2" onclick="confirmCancelOrder()">
+                                        <i class="bi bi-x-circle me-1"></i> Cancel Order (Restock)
+                                    </button>
+                                </div>
+                            }
+                            else if (Model.Status == "Processing")
+                            {
+                                <div class="p-3 bg-light rounded-3 mb-3 border">
+                                    <label class="form-label fw-bold small text-muted mb-2"><i class="bi bi-truck text-primary me-1"></i>Courier Tracking (Recommended)</label>
+                                    <div class="mb-2">
+                                        <select name="trackingCourier" class="form-select form-select-sm mb-2" style="border-radius: 8px;">
+                                            <option value="">-- Select Courier Partner --</option>
+                                            <option value="Delhivery">Delhivery</option>
+                                            <option value="BlueDart">Blue Dart</option>
+                                            <option value="DTDC">DTDC</option>
+                                            <option value="FedEx">FedEx</option>
+                                            <option value="India Post">India Post (Speed Post)</option>
+                                            <option value="Ekart">Ekart Logistics</option>
+                                            <option value="Shadowfax">Shadowfax</option>
+                                        </select>
+                                        <input type="text" name="trackingNumber" class="form-control form-control-sm" placeholder="AWB / Tracking ID (e.g. DL982341)" style="border-radius: 8px;" />
+                                    </div>
+                                    <small class="text-muted d-block" style="font-size: 0.72rem;">Customer will receive live timeline tracking for this AWB number.</small>
+                                </div>
+
+                                <div class="d-grid gap-2">
+                                    <button type="submit" name="status" value="Shipped" class="btn btn-info text-white btn-sm py-2 fw-semibold"
+                                            onclick="return checkShipAllowed('@Model.PaymentMethod', '@Model.PaymentStatus')">
+                                        <i class="bi bi-truck me-1"></i> Dispatch & Mark Shipped
+                                    </button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-2" onclick="confirmCancelOrder()">
+                                        <i class="bi bi-x-circle me-1"></i> Cancel Order (Restock)
+                                    </button>
+                                </div>
+                            }
+                            else if (Model.Status == "Shipped")
+                            {
+                                <div class="d-grid gap-2">
+                                    <button type="submit" name="status" value="Delivered" class="btn btn-success btn-sm py-2">
+                                        <i class="bi bi-box2-check me-1"></i> Confirm Delivered
+                                    </button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm py-2" onclick="confirmCancelOrder()">
+                                        <i class="bi bi-arrow-return-left me-1"></i> Cancel / RTO (Restock)
+                                    </button>
+                                </div>
+                            }
+                        </form>
+                    </div>
+                }
+                else
+                {
+                    <div class="p-3 bg-light rounded-3 text-center mb-3">
+                        <i class="bi bi-lock-fill text-muted fs-4 d-block mb-1"></i>
+                        <span class="small text-muted fw-bold">This order is in a Terminal State (@Model.Status).</span>
+                    </div>
+                }
+
+                <!-- Manage Payment Status -->
+                @if (Model.Status == "Delivered")
+                {
+                    <div class="border-top pt-3">
+                        <label class="form-label fw-bold small text-muted mb-2">Payment Status</label>
+                        @if (Model.PaymentStatus == "Paid")
+                        {
+                            <div class="p-2.5 bg-success-subtle rounded-3 border border-success-subtle mb-2">
+                                <span class="fw-bold text-success small"><i class="bi bi-check-circle-fill me-1"></i> Payment Settled (Paid)</span>
+                            </div>
+                            <small class="text-muted d-block" style="font-size: 0.72rem;">
+                                <i class="bi bi-info-circle me-1"></i> For delivered orders, refunds are only issued if a customer return is approved in <a asp-action="Returns" class="fw-bold text-primary">Manage Returns</a>.
+                            </small>
+                        }
+                        else
+                        {
+                            <form asp-action="UpdateOrderPaymentStatus" method="post" class="d-flex gap-2">
+                                <input type="hidden" name="orderId" value="@Model.OrderId" />
+                                <input type="hidden" name="returnUrl" value="@returnUrl" />
+                                <input type="hidden" name="paymentStatus" value="Paid" />
+                                <button type="submit" class="btn btn-sm btn-success w-100 py-2" style="border-radius: 8px;">
+                                    <i class="bi bi-cash-stack me-1"></i> Mark COD Payment as Collected (Paid)
+                                </button>
+                            </form>
+                        }
+                    </div>
+                }
+                else
+                {
+                    <div class="border-top pt-3">
+                        <label class="form-label fw-bold small text-muted mb-2">Update Payment Status</label>
+                        <form asp-action="UpdateOrderPaymentStatus" method="post" class="d-flex gap-2">
+                            <input type="hidden" name="orderId" value="@Model.OrderId" />
+                            <input type="hidden" name="returnUrl" value="@returnUrl" />
+                            <select name="paymentStatus" class="form-select form-select-sm" style="border-radius: 8px;">
+                                <option value="Paid" selected="@(Model.PaymentStatus == "Paid")">Paid</option>
+                                <option value="Unpaid" selected="@(Model.PaymentStatus == "Unpaid")">Unpaid</option>
+                                @if (Model.Status == "Cancelled" && Model.PaymentStatus == "Paid")
+                                {
+                                    <option value="Refunded" selected="@(Model.PaymentStatus == "Refunded")">Refunded</option>
+                                }
+                            </select>
+                            <button type="submit" class="btn btn-sm btn-dark px-3" style="border-radius: 8px;">Update</button>
+                        </form>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function confirmCancelOrder() {
+        if (confirm("Are you sure you want to CANCEL Order #@Model.OrderId?\nItem quantities will be restored back to stock.")) {
+            const form = document.getElementById('adminStatusForm');
+            const hiddenStatus = document.createElement('input');
+            hiddenStatus.type = 'hidden';
+            hiddenStatus.name = 'status';
+            hiddenStatus.value = 'Cancelled';
+            form.appendChild(hiddenStatus);
+            form.submit();
+        }
+    }
+
+    function checkShipAllowed(paymentMethod, paymentStatus) {
+        if (paymentMethod !== 'COD' && paymentStatus === 'Unpaid') {
+            alert("Cannot ship this order!\nPayment method is " + paymentMethod + " and status is UNPAID. Payment must be captured before shipping.");
+            return false;
+        }
+        return true;
+    }
+</script>

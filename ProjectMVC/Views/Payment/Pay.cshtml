@@ -1,0 +1,124 @@
+@model ProjectMVC.Models.RazorpayOrderResponseViewModel
+
+@{
+    ViewData["Title"] = "Processing Payment";
+    bool isMock = Model.RazorpayOrderId.StartsWith("order_mock_");
+}
+
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 text-center">
+        <div class="card border-0 shadow-lg p-5" style="border-radius: 24px; background: white;">
+            <div class="card-body">
+                @if (isMock)
+                {
+                    <!-- Mock Mode Sandbox Portal -->
+                    <div class="sandbox-header mb-4 bg-warning-subtle text-warning-emphasis p-3 rounded-4 border border-warning border-opacity-30">
+                        <h4 class="fw-bold mb-1"><i class="bi bi-shield-slash-fill me-1"></i> Sandbox Test Gateway</h4>
+                        <p class="small mb-0">Testing environment detected (Mock Razorpay ID). You can simulate payment capture below.</p>
+                    </div>
+
+                    <h2 class="fw-extrabold text-dark mb-3">Complete Test Payment</h2>
+                    <p class="text-muted mb-4">Please authorize or decline the payment of <strong>₹@Model.Amount.ToString("N2")</strong> for Order <strong>#@Model.OrderId</strong>.</p>
+
+                    <div class="d-flex flex-column gap-3">
+                        <button type="button" class="btn btn-success btn-lg py-3 fw-bold" onclick="submitMockPayment(true)">
+                            <i class="bi bi-check-circle-fill me-1"></i> Authorize Payment (Success)
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-lg py-3 fw-bold" onclick="submitMockPayment(false)">
+                            <i class="bi bi-x-circle-fill me-1"></i> Decline Payment (Fail)
+                        </button>
+                    </div>
+                }
+                else
+                {
+                    <!-- Real Razorpay redirection loader -->
+                    <div class="spinner-border text-primary mb-4" role="status" style="width: 4rem; height: 4rem;">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+
+                    <h2 class="fw-extrabold text-dark mb-2">Connecting Payment Gateway...</h2>
+                    <p class="text-muted mb-4">Please do not close this window or refresh the page while the Razorpay Checkout popup loads.</p>
+
+                    <button type="button" id="btnLaunchRazorpay" class="btn btn-custom-primary btn-lg px-4 py-2">
+                        <i class="bi bi-credit-card-2-back me-1"></i> Launch Checkout Manually
+                    </button>
+                }
+
+                <!-- Hidden verification form -->
+                <form id="paymentForm" action="/Payment/Verify" method="post" class="d-none">
+                    <input type="hidden" name="razorpay_order_id" value="@Model.RazorpayOrderId" />
+                    <input type="hidden" name="razorpay_payment_id" id="razorpay_payment_id" />
+                    <input type="hidden" name="razorpay_signature" id="razorpay_signature" />
+                    <input type="hidden" name="orderId" value="@Model.OrderId" />
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    @if (!isMock)
+    {
+        <!-- Razorpay Script -->
+        <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+        <script>
+            document.addEventListener("DOMContentLoaded", function () {
+                var options = {
+                    "key": "@Model.KeyId",
+                    "amount": @((int)(Model.Amount * 100)),
+                    "currency": "@Model.Currency",
+                    "name": "ShopSphere E-Commerce",
+                    "description": "Payment for Order #@Model.OrderId",
+                    "order_id": "@Model.RazorpayOrderId",
+                    "handler": function (response) {
+                        document.getElementById('razorpay_payment_id').value = response.razorpay_payment_id;
+                        document.getElementById('razorpay_signature').value = response.razorpay_signature;
+                        document.getElementById('paymentForm').submit();
+                    },
+                    "prefill": {
+                        "name": "@ViewBag.UserFullName",
+                        "email": "@ViewBag.UserEmail"
+                    },
+                    "theme": {
+                        "color": "#5c6bc0"
+                    },
+                    "modal": {
+                        "ondismiss": function () {
+                            alert("Payment window closed. You can complete the payment anytime from your Order History page.");
+                            window.location.href = "/Order/MyOrders";
+                        }
+                    }
+                };
+
+                var rzp = new Razorpay(options);
+
+                // Open Razorpay automatically on load
+                rzp.open();
+
+                // Fallback manual launch trigger
+                document.getElementById("btnLaunchRazorpay").addEventListener("click", function() {
+                    rzp.open();
+                });
+            });
+        </script>
+    }
+    else
+    {
+        <!-- Mock Mode JavaScript -->
+        <script>
+            function submitMockPayment(authorize) {
+                if (authorize) {
+                    var mockPaymentId = "pay_mock_" + Math.random().toString(36).substring(2, 12);
+                    var mockSignature = "sig_mock_" + Math.random().toString(36).substring(2, 12);
+                    
+                    document.getElementById('razorpay_payment_id').value = mockPaymentId;
+                    document.getElementById('razorpay_signature').value = mockSignature;
+                    document.getElementById('paymentForm').submit();
+                } else {
+                    alert("Mock payment declined. You will be redirected to your order history.");
+                    window.location.href = "/Order/MyOrders";
+                }
+            }
+        </script>
+    }
+}

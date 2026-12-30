@@ -1,0 +1,163 @@
+@model ProjectMVC.Models.UserProfileViewModel
+
+@{
+    ViewData["Title"] = "My Profile";
+}
+
+<div class="row justify-content-center py-4">
+    <div class="col-lg-10">
+        <!-- Top Profile Banner -->
+        <div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 20px; background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: white;">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+                <div class="d-flex align-items-center gap-3">
+                    <div class="rounded-circle bg-white text-primary d-flex align-items-center justify-content-center shadow-sm" style="width: 70px; height: 70px; font-size: 28px; font-weight: bold;">
+                        @(string.IsNullOrEmpty(Model.FullName) ? "U" : Model.FullName.Substring(0, 1).ToUpper())
+                    </div>
+                    <div>
+                        <h3 class="fw-bold mb-1">@Model.FullName</h3>
+                        <div class="d-flex flex-wrap align-items-center gap-2 small opacity-90">
+                            <span><i class="bi bi-envelope me-1"></i>@Model.Email</span>
+                            <span>•</span>
+                            <span><i class="bi bi-telephone me-1"></i>@(string.IsNullOrEmpty(Model.PhoneNumber) ? "Not set" : Model.PhoneNumber)</span>
+                            <span>•</span>
+                            <span class="badge bg-white-subtle text-white rounded-pill px-2 py-0.5">@Model.Role Member</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small opacity-75">Member since: @Model.CreatedAt.ToString("MMM yyyy")</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Metric Badges -->
+        <div class="row g-3 mb-4">
+            <div class="col-md-4 col-sm-6">
+                <div class="card border-0 shadow-sm p-3 bg-white d-flex flex-row align-items-center gap-3" style="border-radius: 16px;">
+                    <div class="rounded-3 bg-primary-subtle text-primary p-3 fs-4">
+                        <i class="bi bi-cart-check"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small fw-semibold d-block">Total Orders</span>
+                        <h4 class="fw-bold mb-0 text-dark">@Model.TotalOrders</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <div class="card border-0 shadow-sm p-3 bg-white d-flex flex-row align-items-center gap-3" style="border-radius: 16px;">
+                    <div class="rounded-3 bg-success-subtle text-success p-3 fs-4">
+                        <i class="bi bi-currency-rupee"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small fw-semibold d-block">Total Spent</span>
+                        <h4 class="fw-bold mb-0 text-dark">₹@Model.TotalSpent.ToString("N0")</h4>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <div class="card border-0 shadow-sm p-3 bg-white d-flex flex-row align-items-center gap-3" style="border-radius: 16px;">
+                    <div class="rounded-3 bg-info-subtle text-info p-3 fs-4">
+                        <i class="bi bi-geo-alt"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small fw-semibold d-block">Saved Addresses</span>
+                        <h4 class="fw-bold mb-0 text-dark">@Model.TotalAddresses</h4>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Profile Tabs -->
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            <ul class="nav nav-pills mb-4 gap-2 border-bottom pb-3" id="profileTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active px-4 py-2 fw-semibold rounded-pill" id="personal-tab" data-bs-toggle="pill" data-bs-target="#personal-panel" type="button" role="tab">
+                        <i class="bi bi-person me-2"></i>Personal Info
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link px-4 py-2 fw-semibold rounded-pill" id="security-tab" data-bs-toggle="pill" data-bs-target="#security-panel" type="button" role="tab">
+                        <i class="bi bi-shield-lock me-2"></i>Security & Password
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a asp-controller="Address" asp-action="Index" class="nav-link px-4 py-2 fw-semibold rounded-pill text-muted">
+                        <i class="bi bi-geo-alt me-2"></i>Manage Addresses
+                    </a>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <a asp-controller="Order" asp-action="MyOrders" class="nav-link px-4 py-2 fw-semibold rounded-pill text-muted">
+                        <i class="bi bi-box-seam me-2"></i>Order History
+                    </a>
+                </li>
+            </ul>
+
+            <div class="tab-content" id="profileTabContent">
+                <!-- Personal Info Tab -->
+                <div class="tab-pane fade show active" id="personal-panel" role="tabpanel">
+                    <div class="row">
+                        <div class="col-lg-8">
+                            <h5 class="fw-bold text-dark mb-3">Update Personal Details</h5>
+                            <form asp-action="UpdateProfile" method="post">
+                                @Html.AntiForgeryToken()
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold text-muted small">Registered Email Address</label>
+                                    <input type="email" class="form-control bg-light" value="@Model.Email" readonly disabled style="border-radius: 10px;" />
+                                    <small class="text-muted">Email address cannot be changed once registered.</small>
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold text-muted small">Full Name *</label>
+                                    <input type="text" name="FullName" class="form-control" value="@Model.FullName" required style="border-radius: 10px;" />
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold text-muted small">Phone Number (10 digits) *</label>
+                                    <input type="tel" name="PhoneNumber" class="form-control" value="@Model.PhoneNumber" pattern="[6-9][0-9]{9}" placeholder="e.g. 9876543210" required style="border-radius: 10px;" />
+                                    <small class="text-muted">Used for courier delivery alerts and order status SMS.</small>
+                                </div>
+
+                                <button type="submit" class="btn btn-primary px-4 py-2.5 rounded-pill fw-semibold shadow-sm">
+                                    <i class="bi bi-check2 me-1"></i>Save Profile Changes
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Security & Password Tab -->
+                <div class="tab-pane fade" id="security-panel" role="tabpanel">
+                    <div class="row">
+                        <div class="col-lg-8">
+                            <h5 class="fw-bold text-dark mb-3">Change Account Password</h5>
+                            <form asp-action="ChangePassword" method="post">
+                                @Html.AntiForgeryToken()
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold text-muted small">Current Password *</label>
+                                    <input type="password" name="CurrentPassword" class="form-control" placeholder="Enter current password" required style="border-radius: 10px;" />
+                                </div>
+
+                                <div class="mb-3">
+                                    <label class="form-label fw-bold text-muted small">New Password *</label>
+                                    <input type="password" name="NewPassword" class="form-control" placeholder="Min. 6 characters" minlength="6" required style="border-radius: 10px;" />
+                                </div>
+
+                                <div class="mb-4">
+                                    <label class="form-label fw-bold text-muted small">Confirm New Password *</label>
+                                    <input type="password" name="ConfirmNewPassword" class="form-control" placeholder="Re-type new password" minlength="6" required style="border-radius: 10px;" />
+                                </div>
+
+                                <button type="submit" class="btn btn-primary px-4 py-2.5 rounded-pill fw-semibold shadow-sm">
+                                    <i class="bi bi-shield-check me-1"></i>Update Password
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

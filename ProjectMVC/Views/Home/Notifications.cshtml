@@ -1,0 +1,75 @@
+@model List<ProjectMVC.Models.NotificationResponseViewModel>
+
+@{
+    ViewData["Title"] = "My Notifications";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="d-flex align-items-center justify-content-between mb-4">
+            <h2 class="fw-bold mb-0 text-dark"><i class="bi bi-bell me-2 text-primary"></i>Alerts & Notifications</h2>
+            <span class="badge bg-primary px-3 py-2 rounded-pill fw-semibold">@Model.Count Total</span>
+        </div>
+
+        @if (Model.Count == 0)
+        {
+            <div class="card border-0 shadow-sm text-center py-5" style="border-radius: 16px;">
+                <div class="card-body">
+                    <i class="bi bi-bell-slash fs-1 text-muted d-block mb-3"></i>
+                    <h4>All caught up!</h4>
+                    <p class="text-muted">You don't have any notifications right now. Check back when you place an order!</p>
+                    <a asp-controller="Home" asp-action="Index" class="btn btn-custom-primary mt-2">Continue Shopping</a>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-column gap-3">
+                @foreach (var alert in Model)
+                {
+                    var icon = "bi-info-circle";
+                    var colorClass = "bg-primary-subtle text-primary";
+                    
+                    if (alert.Type == "OrderPlaced") { icon = "bi-bag-check"; colorClass = "bg-success-subtle text-success"; }
+                    else if (alert.Type == "OrderShipped") { icon = "bi-truck"; colorClass = "bg-info-subtle text-info"; }
+                    else if (alert.Type == "PaymentFailed") { icon = "bi-credit-card-2-front"; colorClass = "bg-danger-subtle text-danger"; }
+                    else if (alert.Type == "Refund") { icon = "bi-arrow-left-right"; colorClass = "bg-warning-subtle text-warning"; }
+                    else if (alert.Type == "Offer") { icon = "bi-gift-fill"; colorClass = "bg-warning-subtle text-warning"; }
+                    
+                    <div class="card border-0 shadow-sm @(alert.IsRead ? "" : "border-start border-4 border-primary")" style="border-radius: 12px; background: white;">
+                        <div class="card-body d-flex gap-3 align-items-center">
+                            <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0 @colorClass" style="width: 45px; height: 45px;">
+                                <i class="bi @icon fs-5"></i>
+                            </div>
+                            <div class="flex-grow-1">
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <h6 class="fw-bold mb-0 text-dark">@alert.Title</h6>
+                                    <small class="text-muted">@alert.CreatedAt.ToLocalTime().ToString("g")</small>
+                                </div>
+                                <p class="mb-0 text-muted fs-sm">@alert.Message</p>
+                                @if (alert.Type == "Offer")
+                                {
+                                    <div class="mt-2 p-2.5 bg-light rounded-3 border d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                        <div class="d-flex align-items-center gap-2">
+                                            <span class="badge bg-warning text-dark fs-6 px-2.5 py-1.5 fw-bold text-uppercase" style="letter-spacing: 0.5px;">
+                                                <i class="bi bi-tag-fill me-1"></i>@alert.Title.Replace("🎁 Exclusive Offer: Use Coupon ", "").Replace("🎁 Special Offer: Use Coupon ", "")
+                                            </span>
+                                            <span class="small text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Ready to apply</span>
+                                        </div>
+                                        <a asp-controller="Order" asp-action="Checkout" class="btn btn-sm btn-primary fw-bold rounded-pill px-3 shadow-sm text-nowrap">
+                                            <i class="bi bi-cart-check me-1"></i>Apply at Checkout
+                                        </a>
+                                    </div>
+                                }
+                            </div>
+                            @if (alert.Type != "Offer" && !string.IsNullOrEmpty(alert.RedirectUrl))
+                            {
+                                <a href="@alert.RedirectUrl" class="btn btn-sm btn-light border rounded-pill px-3" style="border-radius: 8px;">View</a>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

@@ -1,0 +1,352 @@
+@model ProjectMVC.Models.AdminDashboardViewModel
+
+@{
+    ViewData["Title"] = "Admin Dashboard";
+}
+
+<style>
+    .admin-card-metric {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        border: none;
+        padding: 1.75rem;
+        transition: var(--transition);
+        display: flex;
+        align-items: center;
+        gap: 1.25rem;
+    }
+
+    .admin-card-metric:hover {
+        transform: translateY(-4px);
+    }
+
+    .metric-icon {
+        width: 60px;
+        height: 60px;
+        border-radius: 12px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 1.75rem;
+    }
+
+    .sidebar-admin {
+        background: white;
+        border-radius: 16px;
+        box-shadow: var(--box-shadow);
+        padding: 1.5rem;
+    }
+
+    .sidebar-admin-link {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        padding: 0.75rem 1rem;
+        border-radius: 10px;
+        color: #4a5568;
+        font-weight: 500;
+        text-decoration: none;
+        transition: var(--transition);
+    }
+
+    .sidebar-admin-link:hover, .sidebar-admin-link.active {
+        background: var(--primary);
+        color: white;
+    }
+</style>
+
+<div class="row g-4">
+    <!-- Admin Navigation Sidebar -->
+    <div class="col-lg-3">
+        <partial name="_AdminSidebar" model='"Dashboard"' />
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="col-lg-9">
+        <h2 class="fw-bold mb-4 text-dark"><i class="bi bi-speedometer2 me-2 text-primary"></i>Dashboard Metrics</h2>
+
+        <!-- KPI Metrics Grid -->
+        <div class="row g-3 mb-5">
+            <div class="col-md-4 col-sm-6">
+                <a asp-action="Customers" class="text-decoration-none">
+                    <div class="admin-card-metric">
+                        <div class="metric-icon bg-primary-subtle text-primary">
+                            <i class="bi bi-people"></i>
+                        </div>
+                        <div>
+                            <span class="text-muted small fw-semibold d-block">Registered Customers</span>
+                            <h3 class="fw-bold text-dark mb-0">@Model.TotalCustomers</h3>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <a asp-action="Products" class="text-decoration-none">
+                    <div class="admin-card-metric">
+                        <div class="metric-icon bg-info-subtle text-info">
+                            <i class="bi bi-box"></i>
+                        </div>
+                        <div>
+                            <span class="text-muted small fw-semibold d-block">Active Products</span>
+                            <h3 class="fw-bold text-dark mb-0">@Model.TotalProducts</h3>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <a asp-action="Categories" class="text-decoration-none">
+                    <div class="admin-card-metric">
+                        <div class="metric-icon bg-secondary-subtle text-secondary">
+                            <i class="bi bi-bookmark-star"></i>
+                        </div>
+                        <div>
+                            <span class="text-muted small fw-semibold d-block">Categories</span>
+                            <h3 class="fw-bold text-dark mb-0">@Model.TotalCategories</h3>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <div class="admin-card-metric">
+                    <div class="metric-icon bg-success-subtle text-success">
+                        <i class="bi bi-cash-stack"></i>
+                    </div>
+                    <div>
+                        <span class="text-muted small fw-semibold d-block">Total Revenue</span>
+                        <h3 class="fw-bold text-dark mb-0">₹@Model.TotalRevenue.ToString("N0")</h3>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <a asp-action="Orders" class="text-decoration-none">
+                    <div class="admin-card-metric">
+                        <div class="metric-icon bg-warning-subtle text-warning">
+                            <i class="bi bi-cart-check"></i>
+                        </div>
+                        <div>
+                            <span class="text-muted small fw-semibold d-block">Total Orders</span>
+                            <h3 class="fw-bold text-dark mb-0">@Model.TotalOrders</h3>
+                        </div>
+                    </div>
+                </a>
+            </div>
+            <div class="col-md-4 col-sm-6">
+                <a asp-action="Returns" class="text-decoration-none">
+                    <div class="admin-card-metric">
+                        <div class="metric-icon bg-danger-subtle text-danger">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </div>
+                        <div>
+                            <span class="text-muted small fw-semibold d-block">Pending Returns</span>
+                            <h3 class="fw-bold text-dark mb-0">@Model.TotalPendingReturns</h3>
+                        </div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Sales & Performance Analytics Charts -->
+        <div class="row g-4 mb-5">
+            <div class="col-lg-8">
+                <div class="card border-0 shadow-sm p-4 h-100" style="border-radius: 20px; background: white;">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Revenue Trend</h5>
+                            <small class="text-muted">Monthly earnings overview</small>
+                        </div>
+                        <span class="badge bg-primary-subtle text-primary fw-semibold px-3 py-1.5 rounded-pill">Last 6 Months</span>
+                    </div>
+                    <div style="position: relative; height: 260px;">
+                        <canvas id="revenueChart"></canvas>
+                    </div>
+                </div>
+            </div>
+            <div class="col-lg-4">
+                <div class="card border-0 shadow-sm p-4 h-100" style="border-radius: 20px; background: white;">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <h5 class="fw-bold mb-0 text-dark"><i class="bi bi-pie-chart me-2 text-info"></i>Sales by Category</h5>
+                            <small class="text-muted">Volume breakdown</small>
+                        </div>
+                    </div>
+                    <div style="position: relative; height: 260px;" class="d-flex align-items-center justify-content-center">
+                        <canvas id="categoryChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Recent Orders Panel -->
+        <div class="card border-0 shadow-sm p-4" style="border-radius: 20px; background: white;">
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h5 class="fw-bold mb-0 text-dark">Recent Transactions</h5>
+                <a asp-action="Orders" class="btn btn-sm btn-light border px-3" style="border-radius: 8px;">View All Orders</a>
+            </div>
+
+            @if (Model.RecentOrders == null || Model.RecentOrders.Count == 0)
+            {
+                <div class="text-center py-4 text-muted">
+                    No orders placed yet.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table align-middle border-0">
+                        <thead>
+                            <tr class="text-muted border-bottom">
+                                <th scope="col" class="pb-2">Order ID</th>
+                                <th scope="col" class="pb-2">Customer</th>
+                                <th scope="col" class="pb-2 text-end">Amount</th>
+                                <th scope="col" class="pb-2 text-center">Payment</th>
+                                <th scope="col" class="pb-2 text-center">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var order in Model.RecentOrders)
+                            {
+                                var statusBadge = "bg-secondary";
+                                if (order.Status == "Pending") statusBadge = "bg-warning-subtle text-warning-emphasis border border-warning";
+                                else if (order.Status == "Processing") statusBadge = "bg-primary-subtle text-primary-emphasis border border-primary";
+                                else if (order.Status == "Shipped") statusBadge = "bg-info-subtle text-info-emphasis border border-info";
+                                else if (order.Status == "Delivered") statusBadge = "bg-success-subtle text-success-emphasis border border-success";
+                                else if (order.Status == "Cancelled") statusBadge = "bg-danger-subtle text-danger-emphasis border border-danger";
+
+                                var paymentBadge = "bg-secondary";
+                                if (order.PaymentStatus == "Unpaid") paymentBadge = "bg-danger-subtle text-danger border border-danger";
+                                else if (order.PaymentStatus == "Paid") paymentBadge = "bg-success-subtle text-success border border-success";
+                                else if (order.PaymentStatus == "Refunded") paymentBadge = "bg-warning-subtle text-warning border border-warning";
+
+                                <tr class="border-bottom">
+                                    <td class="py-3 fw-bold">#@order.OrderId</td>
+                                    <td class="py-3">
+                                        <span class="fw-semibold text-dark d-block">@order.UserFullName</span>
+                                        <small class="text-muted">@order.UserEmail</small>
+                                    </td>
+                                    <td class="py-3 text-end fw-extrabold text-dark">₹@order.TotalAmount.ToString("N2")</td>
+                                    <td class="py-3 text-center">
+                                        <span class="badge @paymentBadge px-2 py-1 fs-xs">@order.PaymentStatus</span>
+                                    </td>
+                                    <td class="py-3 text-center">
+                                        <span class="badge @statusBadge px-2 py-1 fs-xs">@order.Status</span>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        @{
+            var charts = ViewBag.DashboardCharts as ProjectMVC.Models.AdminDashboardChartsViewModel ?? new ProjectMVC.Models.AdminDashboardChartsViewModel();
+            var monthLabels = charts.MonthlyTrend?.Select(m => m.Month).ToList() ?? new List<string>();
+            var revenueData = charts.MonthlyTrend?.Select(m => m.Revenue).ToList() ?? new List<decimal>();
+            var orderCountData = charts.MonthlyTrend?.Select(m => m.OrderCount).ToList() ?? new List<int>();
+
+            var catLabels = charts.CategorySales?.Select(c => c.CategoryName).ToList() ?? new List<string>();
+            var catData = charts.CategorySales?.Select(c => c.ItemsSold).ToList() ?? new List<int>();
+        }
+
+        const monthLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(monthLabels));
+        const revenueData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(revenueData));
+        const orderCountData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(orderCountData));
+
+        const catLabels = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(catLabels));
+        const catData = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(catData));
+
+        // 1. Revenue & Orders Trend
+        const revCtx = document.getElementById('revenueChart');
+        if (revCtx) {
+            new Chart(revCtx, {
+                type: 'bar',
+                data: {
+                    labels: monthLabels.length ? monthLabels : ['This Month'],
+                    datasets: [
+                        {
+                            label: 'Revenue (₹)',
+                            data: revenueData.length ? revenueData : [@Model.TotalRevenue],
+                            backgroundColor: 'rgba(92, 107, 192, 0.75)',
+                            borderColor: 'rgb(92, 107, 192)',
+                            borderWidth: 1.5,
+                            borderRadius: 8,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'line',
+                            label: 'Orders Count',
+                            data: orderCountData.length ? orderCountData : [@Model.TotalOrders],
+                            borderColor: '#10b981',
+                            backgroundColor: '#10b981',
+                            tension: 0.35,
+                            pointRadius: 4,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' }
+                    },
+                    scales: {
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) { return '₹' + value.toLocaleString(); }
+                            }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            beginAtZero: true,
+                            grid: { drawOnChartArea: false }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 2. Category Distribution Doughnut
+        const catCtx = document.getElementById('categoryChart');
+        if (catCtx) {
+            const hasCatData = catLabels.length > 0 && catData.some(d => d > 0);
+            new Chart(catCtx, {
+                type: 'doughnut',
+                data: {
+                    labels: hasCatData ? catLabels : ['Active Categories'],
+                    datasets: [{
+                        data: hasCatData ? catData : [@Model.TotalCategories],
+                        backgroundColor: [
+                            '#5c6bc0', '#26a69a', '#ffa726', '#ef5350', '#ab47bc', '#42a5f5', '#8d6e63'
+                        ],
+                        borderWidth: 2,
+                        hoverOffset: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { boxWidth: 12, font: { size: 11 } }
+                        }
+                    },
+                    cutout: '65%'
+                }
+            });
+        }
+    </script>
+}

@@ -1,0 +1,13 @@
+# Visual Studio files
+.vs/
+**/.vs/
+*.user
+*.suo
+
+# Build files
+**/bin/
+**/obj/
+
+# Secrets
+.env
+.env.*

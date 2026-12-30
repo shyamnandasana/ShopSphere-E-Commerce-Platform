@@ -1,0 +1,202 @@
+@model ProjectMVC.Models.RegisterViewModel
+
+@{
+    ViewData["Title"] = "Register";
+}
+
+<div class="row justify-content-center py-5">
+    <div class="col-md-6 col-lg-5">
+        <div class="card border-0 shadow-lg p-3 p-md-4" style="border-radius: 20px; background: white;">
+            <div class="card-body">
+                <div class="text-center mb-4">
+                    <div class="d-inline-flex p-3 rounded-circle bg-primary bg-opacity-10 text-primary mb-2">
+                        <i class="bi bi-person-plus-fill fs-2"></i>
+                    </div>
+                    <h2 class="fw-bold mt-2 text-dark">Join ShopSphere</h2>
+                    <p class="text-muted small">Verify your email with OTP & create your account</p>
+                </div>
+
+                <form asp-action="Register" method="post" autocomplete="off" id="registerForm">
+                    <!-- Dummy hidden inputs to catch browser autofill -->
+                    <input type="text" name="dummy_username" style="display:none;" />
+                    <input type="password" name="dummy_password" style="display:none;" />
+
+                    @if (!ViewData.ModelState.IsValid)
+                    {
+                        <div asp-validation-summary="All" class="alert alert-danger border-0 p-3 mb-3" style="border-radius: 10px; font-size: 0.9rem;"></div>
+                    }
+
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <div class="form-floating">
+                                <input asp-for="FullName" class="form-control" placeholder="John Doe" style="border-radius: 10px;" required autocomplete="off" />
+                                <label asp-for="FullName">Full Name</label>
+                            </div>
+                            <span asp-validation-for="FullName" class="text-danger small ms-1"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="input-group">
+                                <div class="form-floating flex-grow-1">
+                                    <input asp-for="Email" id="emailInput" type="email" class="form-control" placeholder="name@example.com" style="border-top-left-radius: 10px; border-bottom-left-radius: 10px; border-top-right-radius: 0; border-bottom-right-radius: 0;" required autocomplete="off" />
+                                    <label asp-for="Email">Email Address</label>
+                                </div>
+                                <button type="button" id="btnSendOtp" class="btn btn-primary px-3 fw-semibold d-flex align-items-center gap-1" style="border-top-right-radius: 10px; border-bottom-right-radius: 10px;">
+                                    <i class="bi bi-send-fill" id="btnSendOtpIcon"></i>
+                                    <span id="btnSendOtpText">Send OTP</span>
+                                </button>
+                            </div>
+                            <span asp-validation-for="Email" class="text-danger small ms-1"></span>
+                            <div id="otpAlertBox" class="mt-2" style="display:none;"></div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-floating position-relative">
+                                <input asp-for="OtpCode" id="otpInput" class="form-control text-center fw-bold fs-4" placeholder="000000" maxlength="6" style="border-radius: 10px; letter-spacing: 8px;" required autocomplete="one-time-code" />
+                                <label asp-for="OtpCode" class="w-100 text-center">Enter 6-Digit Email OTP</label>
+                            </div>
+                            <div class="d-flex justify-content-between align-items-center px-1 mt-1">
+                                <span asp-validation-for="OtpCode" class="text-danger small"></span>
+                                <small id="countdownText" class="text-muted ms-auto" style="display:none;">Resend OTP in <strong id="secondsLeft" class="text-primary">60</strong>s</small>
+                            </div>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-floating">
+                                <input asp-for="PhoneNumber" class="form-control" placeholder="9876543210" style="border-radius: 10px;" required autocomplete="off" />
+                                <label asp-for="PhoneNumber">Mobile Number (10 Digits)</label>
+                            </div>
+                            <span asp-validation-for="PhoneNumber" class="text-danger small ms-1"></span>
+                        </div>
+
+                        <div class="col-12">
+                            <div class="form-floating">
+                                <input asp-for="Password" type="password" class="form-control" placeholder="Password" style="border-radius: 10px;" required autocomplete="new-password" />
+                                <label asp-for="Password">Password (Min 6 Characters)</label>
+                            </div>
+                            <span asp-validation-for="Password" class="text-danger small ms-1"></span>
+                        </div>
+                    </div>
+
+                    <div class="d-grid mt-4">
+                        <button type="submit" id="btnSubmit" class="btn btn-custom-primary py-2.5 btn-lg">
+                            <i class="bi bi-shield-check me-1"></i> Verify & Register
+                        </button>
+                    </div>
+                </form>
+
+                <div class="text-center mt-4">
+                    <p class="mb-0 text-muted">Already have an account?</p>
+                    <a asp-action="Login" class="text-primary fw-bold text-decoration-none">Sign In Instead</a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            const btnSendOtp = document.getElementById('btnSendOtp');
+            const btnSendOtpText = document.getElementById('btnSendOtpText');
+            const btnSendOtpIcon = document.getElementById('btnSendOtpIcon');
+            const emailInput = document.getElementById('emailInput');
+            const otpInput = document.getElementById('otpInput');
+            const otpAlertBox = document.getElementById('otpAlertBox');
+            const countdownText = document.getElementById('countdownText');
+            const secondsLeftSpan = document.getElementById('secondsLeft');
+            let timerInterval = null;
+
+            function showOtpAlert(type, message) {
+                otpAlertBox.style.display = 'block';
+                otpAlertBox.className = `alert alert-${type} py-2 px-3 small border-0 mt-2 mb-0`;
+                otpAlertBox.innerHTML = message;
+            }
+
+            function startCountdown(seconds) {
+                btnSendOtp.disabled = true;
+                countdownText.style.display = 'inline-block';
+                let remaining = seconds;
+                secondsLeftSpan.textContent = remaining;
+
+                if (timerInterval) clearInterval(timerInterval);
+
+                timerInterval = setInterval(() => {
+                    remaining--;
+                    secondsLeftSpan.textContent = remaining;
+                    if (remaining <= 0) {
+                        clearInterval(timerInterval);
+                        btnSendOtp.disabled = false;
+                        btnSendOtpText.textContent = 'Resend OTP';
+                        btnSendOtpIcon.className = 'bi bi-arrow-clockwise';
+                        countdownText.style.display = 'none';
+                    }
+                }, 1000);
+            }
+
+            btnSendOtp.addEventListener('click', async function () {
+                const email = emailInput.value.trim();
+                if (!email) {
+                    showOtpAlert('warning', '<i class="bi bi-exclamation-triangle-fill me-1"></i> Please enter your email address first.');
+                    emailInput.focus();
+                    return;
+                }
+
+                if (!email.includes('@@') || !email.includes('.')) {
+                    showOtpAlert('warning', '<i class="bi bi-exclamation-triangle-fill me-1"></i> Please enter a valid email address.');
+                    emailInput.focus();
+                    return;
+                }
+
+                // Show loading state
+                btnSendOtp.disabled = true;
+                btnSendOtpIcon.className = 'spinner-border spinner-border-sm';
+                btnSendOtpText.textContent = 'Sending...';
+                showOtpAlert('info', '<div class="d-flex align-items-center"><span class="spinner-border spinner-border-sm me-2"></span> Sending 6-digit OTP code to ' + email + '...</div>');
+
+                try {
+                    const response = await fetch('/Account/SendRegistrationOtp', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ email: email })
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showOtpAlert('success', '<i class="bi bi-check-circle-fill me-1"></i> ' + (data.message || 'OTP sent! Please check your inbox or spam folder.'));
+                        otpInput.focus();
+                        startCountdown(60);
+                    } else {
+                        showOtpAlert('danger', '<i class="bi bi-x-circle-fill me-1"></i> ' + (data.message || 'Failed to send OTP. Please try again.'));
+                        btnSendOtp.disabled = false;
+                        btnSendOtpIcon.className = 'bi bi-send-fill';
+                        btnSendOtpText.textContent = 'Send OTP';
+                    }
+                } catch (err) {
+                    showOtpAlert('danger', '<i class="bi bi-exclamation-circle-fill me-1"></i> Network error while requesting OTP. Please try again.');
+                    btnSendOtp.disabled = false;
+                    btnSendOtpIcon.className = 'bi bi-send-fill';
+                    btnSendOtpText.textContent = 'Send OTP';
+                }
+            });
+
+            const registerForm = document.getElementById('registerForm');
+            registerForm.addEventListener('submit', function (e) {
+                const otpVal = otpInput.value ? otpInput.value.trim() : '';
+                if (!otpVal || otpVal.length !== 6) {
+                    e.preventDefault();
+                    showOtpAlert('warning', '<i class="bi bi-exclamation-triangle-fill me-1"></i> Please click <strong>Send OTP</strong> above first and enter the 6-digit code received on your email before submitting.');
+                    if (!otpVal) {
+                        emailInput.focus();
+                    } else {
+                        otpInput.focus();
+                    }
+                }
+            });
+        });
+    </script>
+}
